@@ -487,6 +487,12 @@ vec3 get_specular_reflections(
         fresnel = fresnel_dielectric(NoV, material.f0.x);
     }
 
+#ifdef ECLIPSE_WATER
+    if (is_water && !underwater_tir) {
+        fresnel = clamp01(mix(fresnel, vec3(pow(1.0 - NoV, 4.0)), 0.35));
+    }
+#endif
+
     float v1 = v1_smith_ggx(NoV, alpha_squared);
     float v2 = v2_smith_ggx(NoL, NoV, alpha_squared);
 

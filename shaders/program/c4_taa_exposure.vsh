@@ -172,6 +172,26 @@ void main() {
     float adjustment_rate = target_exposure < previous_exposure
         ? AUTO_EXPOSURE_RATE_DIM_TO_BRIGHT
         : AUTO_EXPOSURE_RATE_BRIGHT_TO_DIM;
+
+#if defined CINEMATIC_EYE_ADAPTATION
+    // Cinematic eye adaptation: slow the adaptation rate and clamp the
+    // per-frame EV jump so transitions between caves and sunlight glide
+    // instead of snapping.
+    const float cinematic_rate_scale
+        = mix(1.0, 0.25, CINEMATIC_EYE_ADAPTATION_STRENGTH);
+    adjustment_rate *= cinematic_rate_scale;
+
+    const float cinematic_max_ev_per_second
+        = mix(4.0, 1.25, CINEMATIC_EYE_ADAPTATION_STRENGTH);
+    float max_ev_step = cinematic_max_ev_per_second * frameTime;
+    float ev_delta = clamp(
+        log2(target_exposure) - log2(previous_exposure),
+        -max_ev_step,
+        max_ev_step
+    );
+    target_exposure = exp2(log2(previous_exposure) + ev_delta);
+#endif
+
     float blend_weight = exp(-adjustment_rate * frameTime);
 
     exposure = mix(target_exposure, previous_exposure, blend_weight);

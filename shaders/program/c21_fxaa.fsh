@@ -281,8 +281,17 @@ void main() {
         final_uv.x += final_offset * step_length;
     }
 
-    // Return the color at the new UV uvinates
+    // Return the color at the new UV coordinates
+#ifdef FSR1
+    vec2 scaled_uv = clamp(
+        final_uv * taau_render_scale,
+        0.5 * view_pixel_size,
+        vec2(taau_render_scale) - 0.5 * view_pixel_size
+    );
+    scene_color = textureLod(colortex0, scaled_uv, 0).rgb;
+#else
     scene_color = textureLod(colortex0, final_uv, 0).rgb;
+#endif
 }
 
 #ifndef FXAA

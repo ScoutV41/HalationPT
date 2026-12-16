@@ -121,6 +121,8 @@ option.MOON_I                          = Moonlight Intensity
 option.SKYLIGHT_I                      = Skylight Intensity
 option.CAVE_LIGHTING_I                 = Cave Lighting Intensity
 option.CAVE_LIGHTING_I.comment         = Minimum ambient light floor in caves and enclosed areas.
+option.CAVE_AMBIENCE_BOOST             = Cave Ambience Boost
+option.CAVE_AMBIENCE_BOOST.comment     = Gently lifts the minimum ambient light and adds subtle depth mist where skylight is near zero. Torch lighting and shadows are unaffected.
 option.SUN_INDIRECT_BOOST              = Sunlight Indirect Energy
 option.SUN_INDIRECT_BOOST.comment      = Multiplier for sunlight indirect diffuse bounce energy into cave openings and covered areas. Capped per surface to avoid excess reflectance on bright white blocks.
 option.NETHER_I                        = Ambient Intensity
@@ -178,6 +180,8 @@ option.ATMOSPHERE_SATURATION_BOOST_INTENSITY = Atmosphere Saturation Boost
 option.ATMOSPHERE_SATURATION_BOOST_INTENSITY.comment  = Adjust the intensity of Atmosphere Saturation Boost
 option.ATMOSPHERE_RAIN_DESATURATION_INTENSITY = Rain Atmosphere Desaturation
 option.ATMOSPHERE_RAIN_DESATURATION_INTENSITY.comment = Adjust the intensity of Atmosphere Rain Desaturation
+option.ECLIPSE_ATMOSPHERE                     = Eclipse Golden-Hour & Godrays
+option.ECLIPSE_ATMOSPHERE.comment             = Enhances golden-hour sunrise/sunset atmospheric scattering and strengthens crepuscular godrays
 
 # Clouds
 option.CLOUDS_VOLUMETRIC                    = Volumetric Clouds
@@ -304,6 +308,8 @@ option.HARDCODED_EMISSION              = Hardcoded Emission
 option.HARDCODED_EMISSION.comment      = Hardcoded emission for some blocks (eg torches)
 option.HARDCODED_SSS                   = Hardcoded SSS
 option.HARDCODED_SSS.comment           = Hardcoded subsurface scattering for some blocks (eg leaves)
+option.ORE_GLINT                       = Subtle Ore Glint
+option.ORE_GLINT.comment               = Gives metallic and gem ores a subtle view-angle-dependent shimmer and micro-emissive glint so they stand out naturally in dark caves.
 option.RAIN_PUDDLES                    = Rain Puddles
 option.EMISSION_STRENGTH               = Emission Strength
 option.EMISSION_STRENGTH.comment       = Scales visible emission and the light cast by voxel emitters such as torches.
@@ -381,6 +387,8 @@ option.WATER_ABSORPTION_R_UNDERWATER   = §c▍ §fRed Absorption - Underwater
 option.WATER_ABSORPTION_G_UNDERWATER   = §a▍ §fGreen Absorption - Underwater
 option.WATER_ABSORPTION_B_UNDERWATER   = §9▍ §fBlue Absorption - Underwater
 option.WATER_SCATTERING_UNDERWATER     = Scattering - Underwater
+option.ECLIPSE_WATER                   = Eclipse Ocean Water
+option.ECLIPSE_WATER.comment           = Deepens ocean water absorption, sharpens high-angle Fresnel sky reflections, and adds gentle shoreline foam
 
 # Post-processing settings
 
@@ -409,10 +417,21 @@ option.TAA                             = TAA
 option.TAA.comment                     = Temporal anti-aliasing. Massively improves image quality and noise levels, but can also introduce temporal artifacts like flickering and ghosting. Required by TAA Upscaling!
 option.FXAA                            = FXAA
 option.FXAA.comment                    = Softens edges. Works in conjunction with TAA, especially helping in motion. Very helpful with TAAU
-option.TAAU                            = TAA Upscaling
-option.TAAU.comment                    = Renders the scene at a reduced resolution and uses TAA to upscale it. Massively improves performance, but can reduce image quality and increase temporal artifacts
+option.UPSCALING_MODE                  = Upscaling Mode
+option.UPSCALING_MODE.comment          = Selects the spatial or temporal upscaling method. Native renders at 100% resolution; TAAU uses temporal upscaling (requires TAA); AMD FSR 1.0 uses edge-adaptive spatial upsampling (EASU) + RCAS sharpening
+value.UPSCALING_MODE.UPSCALING_OFF     = Native
+value.UPSCALING_MODE.UPSCALING_TAAU    = TAAU
+value.UPSCALING_MODE.UPSCALING_FSR1    = AMD FSR 1.0
 option.TAAU_RENDER_SCALE               = TAAU Render Scale
-option.TAAU_RENDER_SCALE.comment       = Resolution scale at which the scene is rendered if TAA Upscaling is enabled. If the original resolution is 1920x1080 and TAAU Render Scale is 0.75 (the default), then the scene is rendered at 1440x810
+option.TAAU_RENDER_SCALE.comment       = Resolution scale at which the scene is rendered if TAAU is selected. If the original resolution is 1920x1080 and TAAU Render Scale is 0.75 (the default), then the scene is rendered at 1440x810
+option.FSR1_QUALITY_PRESET             = FSR 1.0 Quality
+option.FSR1_QUALITY_PRESET.comment     = Selects the AMD FSR 1.0 render resolution preset: Ultra Quality (77%), Quality (67%), Balanced (59%), or Performance (50%)
+value.FSR1_QUALITY_PRESET.FSR1_ULTRA_QUALITY = Ultra Quality
+value.FSR1_QUALITY_PRESET.FSR1_QUALITY       = Quality
+value.FSR1_QUALITY_PRESET.FSR1_BALANCED      = Balanced
+value.FSR1_QUALITY_PRESET.FSR1_PERFORMANCE   = Performance
+option.FSR1_RCAS_SHARPNESS             = FSR 1.0 RCAS Sharpness
+option.FSR1_RCAS_SHARPNESS.comment     = Adjusts the strength of AMD FidelityFX RCAS sharpening when FSR 1.0 is enabled (higher = sharper)
 option.CAS                             = Image Sharpening
 option.CAS.comment                     = Sharpens the final image (contrast-adaptive sharpening)
 option.CAS_INTENSITY                   = Image Sharpening Intensity
@@ -439,6 +458,15 @@ value.tonemap.tonemap_reinhard_jodie   = Reinhard-Jodie
 
 # Color Grading
 
+option.MOOD_PRESET                     = Mood Preset
+option.MOOD_PRESET.comment             = Applies a cohesive atmosphere, bloom, and color grading mood preset without breaking manual sliders (Default = no override)
+value.MOOD_PRESET.MOOD_DEFAULT         = Default
+value.MOOD_PRESET.MOOD_DREAMY          = Dreamy
+value.MOOD_PRESET.MOOD_VIBRANT_SUNNY   = Vibrant Sunny
+value.MOOD_PRESET.MOOD_MOODY_FOGGY     = Moody Foggy
+value.MOOD_PRESET.MOOD_RETRO           = Retro
+value.MOOD_PRESET.MOOD_CINEMA          = Cinema
+
 option.GRADE_BRIGHTNESS                = Brightness
 option.GRADE_CONTRAST                  = Contrast
 option.GRADE_SATURATION                = Saturation
@@ -454,6 +482,19 @@ option.PURKINJE_SHIFT                  = Purkinje Shift
 option.PURKINJE_SHIFT.comment          = Simulates the effect of low lighting on human vision; desaturating all colors and darkening red hues
 option.PURKINJE_SHIFT_INTENSITY        = Purkinje Shift Intensity
 
+option.CINEMATIC_COLOR_GRADING         = Cinematic Color Grading
+option.CINEMATIC_COLOR_GRADING.comment = Enables a filmic color grading preset with split-toning, film contrast, saturation, and subtle vignette
+option.CINEMATIC_FILM_CONTRAST         = Cinematic Film Contrast
+option.CINEMATIC_FILM_CONTRAST.comment = Adjusts the S-curve film contrast applied when Cinematic Color Grading is enabled
+option.CINEMATIC_HIGHLIGHT_WARMTH      = Highlight Warmth
+option.CINEMATIC_HIGHLIGHT_WARMTH.comment = Adds warm golden-amber tint to bright highlights when Cinematic Color Grading is enabled
+option.CINEMATIC_SHADOW_COOLNESS       = Shadow Coolness
+option.CINEMATIC_SHADOW_COOLNESS.comment = Adds cool teal-blue tint to shadows when Cinematic Color Grading is enabled
+option.CINEMATIC_SATURATION            = Cinematic Saturation
+option.CINEMATIC_SATURATION.comment    = Adjusts overall color saturation when Cinematic Color Grading is enabled
+option.CINEMATIC_VIGNETTE              = Cinematic Vignette
+option.CINEMATIC_VIGNETTE.comment      = Adds a subtle edge vignette when Cinematic Color Grading is enabled
+
 # Exposure
 
 option.AUTO_EXPOSURE                         = Auto Exposure
@@ -467,6 +508,20 @@ option.MANUAL_EXPOSURE_USE_SCREEN_BRIGHTNESS = Use Brightness Slider
 option.MANUAL_EXPOSURE_USE_SCREEN_BRIGHTNESS.comment = Exposure value interpolates between Minimum Exposure and Maximum Exposure based on the Brightness slider in the Video Settings menu
 option.HISTOGRAM_BINS                        = Histogram Bins
 option.HISTOGRAM_TARGET                      = Histogram Target CDF Value
+
+screen.cinematic_camera                     = Cinematic Camera
+option.CINEMATIC_EYE_ADAPTATION             = Cinematic Eye Adaptation
+option.CINEMATIC_EYE_ADAPTATION.comment     = Smooths auto-exposure when transitioning between dark caves and bright sunlight. Requires Auto Exposure to be set to Simple or Histogram
+option.CINEMATIC_EYE_ADAPTATION_STRENGTH    = Eye Adaptation Smoothness
+option.CINEMATIC_EYE_ADAPTATION_STRENGTH.comment = How strongly the auto-exposure transition is slowed and smoothed when Cinematic Eye Adaptation is enabled
+option.CINEMATIC_ANAMORPHIC                 = Anamorphic Lens Flares
+option.CINEMATIC_ANAMORPHIC.comment         = Adds subtle horizontal blue-tinted streaks on bright light sources such as the sun and lava
+option.CINEMATIC_ANAMORPHIC_INTENSITY       = Anamorphic Intensity
+option.CINEMATIC_ANAMORPHIC_INTENSITY.comment = Strength of the anamorphic lens flare streaks when Anamorphic Lens Flares is enabled
+option.CINEMATIC_CHROMATIC_ABERRATION       = Chromatic Aberration
+option.CINEMATIC_CHROMATIC_ABERRATION.comment = Adds subtle color fringing toward the edges of the screen. Amplified slightly while underwater
+option.CINEMATIC_CA_INTENSITY               = Chromatic Aberration Strength
+option.CINEMATIC_CA_INTENSITY.comment       = Strength of the edge chromatic aberration when Chromatic Aberration is enabled
 
 value.AUTO_EXPOSURE.AUTO_EXPOSURE_SIMPLE    = Simple
 value.AUTO_EXPOSURE.AUTO_EXPOSURE_HISTOGRAM = Histogram

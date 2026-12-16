@@ -372,6 +372,16 @@ vec3 get_diffuse_lighting(
     direct_lighting += 0.25 * CAVE_LIGHTING_I * directional_lighting * ao
         * (1.0 - light_levels.y * light_levels.y)
         * (1.0 - 0.7 * darknessFactor);
+
+    // Cave Ambience Boost: gently lift the minimum ambient light where
+    // skylight is near zero. Only raises the ambient floor; direct torch
+    // lighting and shadow calculations above are untouched, so path-traced
+    // torch shadows keep their shape.
+    direct_lighting += CAVE_AMBIENCE_BOOST * 0.20 * rcp_pi * ambient_color
+        * directional_lighting * ao
+        * pow8(1.0 - light_levels.y)
+        * (1.0 - 0.7 * darknessFactor);
+
     direct_lighting += nightVision * night_vision_scale * directional_lighting * ao;
 #endif
 

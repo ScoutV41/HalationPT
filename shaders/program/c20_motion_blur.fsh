@@ -51,7 +51,11 @@ uniform vec2 taa_offset;
 
 void main() {
     ivec2 texel = ivec2(gl_FragCoord.xy);
+#ifdef FSR1
+    ivec2 view_texel = texel;
+#else
     ivec2 view_texel = ivec2(gl_FragCoord.xy * taau_render_scale);
+#endif
 
     float depth = texelFetch(depthtex0, view_texel, 0).x;
 
@@ -70,8 +74,13 @@ void main() {
     float weight_sum = 0.0;
 
     for (uint i = 0u; i < MOTION_BLUR_SAMPLES; ++i, pos += increment) {
+#ifdef FSR1
+        ivec2 tap = ivec2(pos * view_res * taau_render_scale);
+        ivec2 view_tap = tap;
+#else
         ivec2 tap = ivec2(pos * view_res);
         ivec2 view_tap = ivec2(pos * view_res * taau_render_scale);
+#endif
 
         vec3 color = texelFetch(colortex0, tap, 0).rgb;
         float depth = texelFetch(depthtex0, view_tap, 0).x;

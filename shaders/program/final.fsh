@@ -28,10 +28,16 @@ uniform sampler2D DEBUG_SAMPLER;
 uniform float viewHeight;
 uniform float frameTimeCounter;
 
+#ifdef CINEMATIC_CHROMATIC_ABERRATION
+uniform vec2 view_pixel_size;
+uniform int isEyeInWater;
+#endif
+
 #if defined WORLD_NETHER
 uniform sampler2D shadowtex0;
 #endif
 
+#include "/include/post_processing/fsr1.glsl"
 #include "/include/utility/bicubic.glsl"
 #include "/include/utility/color.glsl"
 #include "/include/utility/dithering.glsl"
@@ -96,6 +102,31 @@ vec3 max_of(vec3 a, vec3 b, vec3 c, vec3 d, vec3 f) {
     return max(a, max(b, max(c, max(d, f))));
 }
 
+#if defined CINEMATIC_CHROMATIC_ABERRATION
+// Edge-weighted chromatic aberration: radial per-channel offsets that grow
+// with the squared distance from the screen center, so the frame center
+// stays clean and the effect only shows toward the edges. Amplified
+// slightly while the camera is underwater.
+vec3 apply_chromatic_aberration(vec3 color) {
+    const float underwater_boost = 1.5;
+
+    vec2 centered = uv - 0.5;
+    float dist_sq = dot(centered, centered);
+
+    float boost = isEyeInWater == 1 ? underwater_boost : 1.0;
+    vec2 offset = centered * dist_sq * 2.0 * view_pixel_size
+        * CINEMATIC_CA_INTENSITY * 3.0 * boost;
+
+    vec3 sample_r = max0(texture(colortex0, uv + offset).rgb);
+    vec3 sample_b = max0(texture(colortex0, uv - offset).rgb);
+
+    color.r = display_eotf(sample_r).r;
+    color.b = display_eotf(sample_b).b;
+
+    return color;
+}
+#endif
+
 // FidelityFX contrast-adaptive sharpening filter
 // https://github.com/GPUOpen-Effects/FidelityFX-CAS
 vec3 cas_filter(sampler2D sampler, ivec2 texel, const float sharpness) {
@@ -153,6 +184,9 @@ void main() {
 
     ivec2 texel = ivec2(gl_FragCoord.xy);
 
+#ifdef FSR1
+    fragment_color = fsr1_rcas(colortex0, texel, FSR1_RCAS_SHARPNESS);
+#else
     if (abs(MC_RENDER_QUALITY - 1.0) < 0.01) {
         fragment_color
             = cas_filter(colortex0, texel, CAS_INTENSITY * 2.0 - 1.0);
@@ -160,6 +194,11 @@ void main() {
         fragment_color = catmull_rom_filter_fast_rgb(colortex0, uv, 0.6);
         fragment_color = display_eotf(fragment_color);
     }
+#endif
+
+#ifdef CINEMATIC_CHROMATIC_ABERRATION
+    fragment_color = apply_chromatic_aberration(fragment_color);
+#endif
 
     fragment_color = dither_8bit(fragment_color, bayer16(vec2(texel)));
 

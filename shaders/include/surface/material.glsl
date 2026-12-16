@@ -3,6 +3,7 @@
 
 #include "/include/post_processing/aces/matrices.glsl"
 #include "/include/lighting/voxel/emitter_ids.glsl"
+#include "/include/misc/material_masks.glsl"
 #include "/include/utility/color.glsl"
 
 // Reflection eligibility cutoff (Kneemund's method). Formerly the user-facing
@@ -854,6 +855,39 @@ Material material_from(
 
 #ifdef HARDCODED_SSS
         material.sss_amount = (material_mask == 80u) ? 0.0 : 0.2;
+#endif
+    }
+
+    // Metallic/gem ore blocks (Subtle Ore Glint)
+    if (material_mask == MATERIAL_ORE) {
+#ifdef HARDCODED_SPECULAR
+        float warmth = max(
+            isolate_hue(hsl, 40.0, 30.0),
+            isolate_hue(hsl, 55.0, 20.0)
+        );
+
+        if (warmth > 0.25 && hsl.z > 0.3) {
+            // Metallic ore specks (iron, gold, copper)
+            material.f0 = material.albedo;
+            material.is_metal = true;
+            material.roughness = 0.35;
+            material.ssr_multiplier = 1.0;
+        } else if (hsl.y > 0.15 && hsl.z > 0.35) {
+            // Gem ore specks (diamond, emerald, lapis, redstone)
+            material.f0 = vec3(0.25);
+            material.roughness = 0.25;
+            material.ssr_multiplier = 1.0;
+        } else {
+            // Stone base
+            material.f0 = vec3(0.04);
+            material.roughness = 0.8;
+        }
+#endif
+
+#ifdef ORE_GLINT
+        // Faint micro-emission on bright mineral pixels only
+        material.emission = 0.03 * material.albedo
+            * linear_step(0.35, 0.7, hsl.z);
 #endif
     }
 

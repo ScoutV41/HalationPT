@@ -31,7 +31,20 @@ vec2 air_fog_density(vec3 world_pos) {
     density.y *= 4.0 * sqr(noise);
 #endif
 
-    return density * (0.5 * OVERWORLD_FOG_INTENSITY);
+#if MOOD_PRESET == MOOD_DREAMY
+    const float mood_fog_mul = 1.35;
+#elif MOOD_PRESET == MOOD_VIBRANT_SUNNY
+    const float mood_fog_mul = 0.80;
+#elif MOOD_PRESET == MOOD_MOODY_FOGGY
+    const float mood_fog_mul = 2.20;
+#elif MOOD_PRESET == MOOD_RETRO
+    const float mood_fog_mul = 1.20;
+#elif MOOD_PRESET == MOOD_CINEMA
+    const float mood_fog_mul = 1.10;
+#else
+    const float mood_fog_mul = 1.00;
+#endif
+    return density * (0.5 * OVERWORLD_FOG_INTENSITY * mood_fog_mul);
 }
 
 mat2x3 raymarch_air_fog(

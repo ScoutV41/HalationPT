@@ -194,7 +194,13 @@ vec3 biome_water_coeff(vec3 biome_water_color) {
 #endif
 
     float mean_abs = dot(coeff, vec3(0.32, 0.42, 0.26));
+#ifdef ECLIPSE_WATER
+    coeff *= vec3(1.35, 1.15, 0.90);
+    mean_abs = dot(coeff, vec3(0.32, 0.42, 0.26));
+    return mix(vec3(mean_abs), coeff, 0.65);
+#else
     return mix(vec3(mean_abs), coeff, 0.42);
+#endif
 }
 
 // Simple water fog applied behind water or when volumetric fog is disabled

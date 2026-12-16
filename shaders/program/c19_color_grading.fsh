@@ -53,6 +53,43 @@ vec3 get_bloom() {
     return BLOOM_UPSAMPLING_FILTER(colortex0, uv_src).rgb;
 }
 
+#ifdef CINEMATIC_ANAMORPHIC
+// Anamorphic lens flare: horizontal streaks cast by bright light sources
+// (sun, lava, emissive blocks). Sampled from the HDR scene color in
+// colortex5 so the streak is tonemapped together with the scene. Uses
+// quadratic tap spacing for a long, thin streak from few texture reads.
+vec3 anamorphic_flare(float exposure) {
+    const float bright_pass_threshold = 2.0;
+    const vec3 streak_tint = vec3(0.45, 0.65, 1.0); // cool lens-coating tint
+
+    vec3 flare = vec3(0.0);
+
+    for (int i = 1; i <= 16; ++i) {
+        float fi = float(i);
+        float offset = fi * fi * view_pixel_size.x * 2.0;
+
+        vec3 tap_neg = max0(texture(colortex5, uv - vec2(offset, 0.0)).rgb);
+        vec3 tap_pos = max0(texture(colortex5, uv + vec2(offset, 0.0)).rgb);
+
+        tap_neg = max0(tap_neg * exposure);
+        tap_pos = max0(tap_pos * exposure);
+
+        // Soft bright-pass: keep only the luminance above the threshold
+        float luma_neg = dot(tap_neg, luminance_weights);
+        float luma_pos = dot(tap_pos, luminance_weights);
+        vec3 bright_neg = tap_neg * (max0(luma_neg - bright_pass_threshold) / max(luma_neg, eps));
+        vec3 bright_pos = tap_pos * (max0(luma_pos - bright_pass_threshold) / max(luma_pos, eps));
+
+        float weight = exp(-0.35 * fi);
+        flare += (bright_neg + bright_pos) * weight;
+    }
+
+    flare *= mix(vec3(1.0), streak_tint, 0.6);
+
+    return flare * (0.05 * CINEMATIC_ANAMORPHIC_INTENSITY);
+}
+#endif
+
 // Color grading
 
 vec3 gain(vec3 x, float k) {
@@ -66,6 +103,28 @@ vec3 grade_input(vec3 rgb) {
     float brightness = 0.83 * GRADE_BRIGHTNESS;
     float contrast = 1.00 * GRADE_CONTRAST;
     float saturation = 0.98 * GRADE_SATURATION;
+
+#if MOOD_PRESET == MOOD_DREAMY
+    brightness *= 1.06;
+    contrast   *= 0.90;
+    saturation *= 0.92;
+#elif MOOD_PRESET == MOOD_VIBRANT_SUNNY
+    brightness *= 1.04;
+    contrast   *= 1.12;
+    saturation *= 1.22;
+#elif MOOD_PRESET == MOOD_MOODY_FOGGY
+    brightness *= 0.92;
+    contrast   *= 1.04;
+    saturation *= 0.68;
+#elif MOOD_PRESET == MOOD_RETRO
+    brightness *= 1.02;
+    contrast   *= 0.86;
+    saturation *= 0.82;
+#elif MOOD_PRESET == MOOD_CINEMA
+    brightness *= 0.96;
+    contrast   *= 1.14;
+    saturation *= 1.02;
+#endif
 
     // Brightness
     rgb *= brightness;
@@ -91,6 +150,73 @@ vec3 grade_input(vec3 rgb) {
 
     return rgb;
 }
+
+#ifdef CINEMATIC_COLOR_GRADING
+// Applies filmic S-curve contrast, luminance-preserving split-toning, and saturation in linear Rec. 709.
+vec3 apply_cinematic_grade(vec3 rgb) {
+    // 1. Filmic S-curve contrast in perceptual space (preserves tonemapper highlight roll-off)
+    vec3 p = sqrt(clamp01(rgb));
+    p = gain(p, CINEMATIC_FILM_CONTRAST);
+    rgb = sqr(p);
+
+    // 2. Warm highlights / cool shadows split-toning
+    float luma = dot(rgb, luminance_weights_rec709);
+    float shadow_w = smoothstep(0.55, 0.05, luma);
+    float highlight_w = smoothstep(0.45, 0.95, luma);
+
+    const vec3 cool_shadow_tint = vec3(0.84, 0.94, 1.12);
+    const vec3 warm_highlight_tint = vec3(1.10, 1.00, 0.86);
+
+    vec3 split_tint = mix(vec3(1.0), cool_shadow_tint, shadow_w * CINEMATIC_SHADOW_COOLNESS);
+    split_tint *= mix(vec3(1.0), warm_highlight_tint, highlight_w * CINEMATIC_HIGHLIGHT_WARMTH);
+    rgb *= split_tint;
+
+    // Partially preserve luminance so split-toning avoids crushing shadows or clipping highlights
+    float new_luma = max(dot(rgb, luminance_weights_rec709), eps);
+    rgb *= mix(1.0, luma / new_luma, 0.5);
+
+    // 3. Cinematic saturation
+    float sat_luma = dot(rgb, luminance_weights_rec709);
+    rgb = mix(vec3(sat_luma), rgb, CINEMATIC_SATURATION);
+
+    return clamp01(rgb);
+}
+#endif
+
+#if MOOD_PRESET != MOOD_DEFAULT
+// Applies post-tonemap mood grading in linear Rec. 709 [0, 1].
+vec3 apply_mood_grade(vec3 rgb) {
+    float luma = dot(rgb, luminance_weights_rec709);
+
+#if MOOD_PRESET == MOOD_DREAMY
+    // Soft pastel highlights and gentle shadow lift
+    float hi_w = smoothstep(0.55, 1.00, luma);
+    float lo_w = 1.0 - smoothstep(0.00, 0.35, luma);
+    rgb = mix(rgb, vec3(1.00, 0.96, 0.99), hi_w * 0.14);
+    rgb = mix(rgb, vec3(0.030, 0.025, 0.040), lo_w * 0.45);
+#elif MOOD_PRESET == MOOD_VIBRANT_SUNNY
+    // Warm golden sunlight highlights
+    float warm_w = smoothstep(0.25, 0.90, luma);
+    rgb *= mix(vec3(1.0), vec3(1.06, 1.01, 0.90), warm_w);
+#elif MOOD_PRESET == MOOD_MOODY_FOGGY
+    // Cool desaturated slate atmosphere
+    rgb *= mix(vec3(0.86, 0.94, 1.08), vec3(0.95, 0.98, 1.02), luma);
+#elif MOOD_PRESET == MOOD_RETRO
+    // Soft warm orange wash with lifted faded blacks
+    rgb = rgb * vec3(1.08, 0.97, 0.82) + vec3(0.035, 0.022, 0.012);
+#elif MOOD_PRESET == MOOD_CINEMA
+    // Deep blacks with teal-and-orange split-toning
+    rgb = max0(rgb - 0.012) * 1.03;
+    float shadow_w = smoothstep(0.50, 0.05, luma);
+    float highlight_w = smoothstep(0.45, 0.95, luma);
+    vec3 split_tint = mix(vec3(1.0), vec3(0.80, 0.98, 1.12), shadow_w * 0.55);
+    split_tint *= mix(vec3(1.0), vec3(1.14, 0.98, 0.84), highlight_w * 0.55);
+    rgb *= split_tint;
+#endif
+
+    return clamp01(rgb);
+}
+#endif
 
 // Color grading applied after tone mapping
 // rgb := color in linear rec.709 [0, 1]
@@ -124,12 +250,28 @@ vec3 grade_output(vec3 rgb) {
 
     rgb = gain(rgb, 1.05);
 
-    return sqr(rgb);
+    rgb = sqr(rgb);
+
+#ifdef CINEMATIC_COLOR_GRADING
+    rgb = apply_cinematic_grade(rgb);
+#endif
+
+#if MOOD_PRESET != MOOD_DEFAULT
+    rgb = apply_mood_grade(rgb);
+#endif
+
+    return rgb;
 }
 
 float vignette(vec2 uv) {
     const float vignette_size = 16.0;
-    const float vignette_intensity = 0.08 * VIGNETTE_INTENSITY;
+    float vignette_intensity = 0.0;
+#ifdef VIGNETTE
+    vignette_intensity += 0.08 * VIGNETTE_INTENSITY;
+#endif
+#ifdef CINEMATIC_COLOR_GRADING
+    vignette_intensity += 0.04 * CINEMATIC_VIGNETTE;
+#endif
 
     float darkness_pulse = 1.0 - dampen(abs(cos(2.0 * frameTimeCounter)));
 
@@ -154,6 +296,17 @@ void main() {
 #ifdef BLOOM
     vec3 bloom = get_bloom();
     float bloom_intensity = 0.12 * BLOOM_INTENSITY;
+#if MOOD_PRESET == MOOD_DREAMY
+    bloom_intensity *= 1.85;
+#elif MOOD_PRESET == MOOD_VIBRANT_SUNNY
+    bloom_intensity *= 1.10;
+#elif MOOD_PRESET == MOOD_MOODY_FOGGY
+    bloom_intensity *= 1.25;
+#elif MOOD_PRESET == MOOD_RETRO
+    bloom_intensity *= 1.30;
+#elif MOOD_PRESET == MOOD_CINEMA
+    bloom_intensity *= 1.05;
+#endif
 
     scene_color = mix(scene_color, bloom, bloom_intensity);
 
@@ -169,7 +322,11 @@ void main() {
 
     scene_color *= exposure;
 
-#ifdef VIGNETTE
+#ifdef CINEMATIC_ANAMORPHIC
+    scene_color += anamorphic_flare(exposure);
+#endif
+
+#if defined VIGNETTE || defined CINEMATIC_COLOR_GRADING
     scene_color *= vignette(uv);
 #endif
 

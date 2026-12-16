@@ -106,11 +106,16 @@ vec3 atmosphere_mie_phase_moon(float nu) {
 // Post-processing applied to the atmosphere color
 vec3 atmosphere_post_processing(vec3 atmosphere) {
     // Atmosphere saturation boost and rain saturation influence
+#ifdef ECLIPSE_ATMOSPHERE
+    const float eclipse_sat_boost = 0.25;
+#else
+    const float eclipse_sat_boost = 0.0;
+#endif
     atmosphere = mix(
         vec3(dot(atmosphere, luminance_weights_rec2020)),
         atmosphere,
-        (1 + ATMOSPHERE_SATURATION_BOOST_INTENSITY * atmosphere_saturation_boost_amount)
-            * (1 - rainStrength * ATMOSPHERE_RAIN_DESATURATION_INTENSITY)
+        (1.0 + ATMOSPHERE_SATURATION_BOOST_INTENSITY * atmosphere_saturation_boost_amount + eclipse_sat_boost)
+            * (1.0 - rainStrength * ATMOSPHERE_RAIN_DESATURATION_INTENSITY)
     );
 
     return max0(atmosphere);

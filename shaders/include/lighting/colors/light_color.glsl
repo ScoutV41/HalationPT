@@ -23,17 +23,35 @@ vec3 get_sun_tint() {
     float blue_hour
         = linear_step(0.05, 1.0, exp(-190.0 * sqr(sun_dir.y + 0.09604)));
 
+#ifdef ECLIPSE_ATMOSPHERE
+    vec3 morning_evening_tint = vec3(1.18, 0.88, 0.72) * 1.15;
+    morning_evening_tint = mix(
+        vec3(1.0),
+        morning_evening_tint,
+        sqr(pulse(sun_dir.y, 0.14, 0.35))
+    );
+#else
     vec3 morning_evening_tint = vec3(1.05, 0.84, 0.93) * 1.2;
     morning_evening_tint = mix(
         vec3(1.0),
         morning_evening_tint,
         sqr(pulse(sun_dir.y, 0.17, 0.40))
     );
+#endif
 
     vec3 blue_hour_tint = vec3(0.95, 0.80, 1.0);
     blue_hour_tint = mix(vec3(1.0), blue_hour_tint, blue_hour);
 
-    return morning_evening_tint * blue_hour_tint;
+    vec3 mood_sun_tint = vec3(1.0);
+#if MOOD_PRESET == MOOD_VIBRANT_SUNNY
+    mood_sun_tint = vec3(1.10, 0.99, 0.86);
+#elif MOOD_PRESET == MOOD_MOODY_FOGGY
+    mood_sun_tint = vec3(0.92, 0.96, 1.05);
+#elif MOOD_PRESET == MOOD_RETRO
+    mood_sun_tint = vec3(1.08, 0.96, 0.84);
+#endif
+
+    return morning_evening_tint * blue_hour_tint * mood_sun_tint;
 }
 
 float get_moon_exposure() {

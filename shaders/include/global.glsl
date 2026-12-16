@@ -82,8 +82,20 @@ const float golden_ratio = 0.5 + 0.5 * sqrt(5.0);
 const float golden_angle = tau / golden_ratio / golden_ratio;
 const float hand_depth = 0.56;
 
-#if defined TAA && defined TAAU
+#if UPSCALING_MODE == UPSCALING_TAAU && defined TAA
+#define TAAU
 const float taau_render_scale = TAAU_RENDER_SCALE;
+#elif UPSCALING_MODE == UPSCALING_FSR1
+#define FSR1
+#if FSR1_QUALITY_PRESET == FSR1_ULTRA_QUALITY
+const float taau_render_scale = 0.77;
+#elif FSR1_QUALITY_PRESET == FSR1_QUALITY
+const float taau_render_scale = 0.67;
+#elif FSR1_QUALITY_PRESET == FSR1_BALANCED
+const float taau_render_scale = 0.59;
+#else
+const float taau_render_scale = 0.50;
+#endif
 #else
 const float taau_render_scale = 1.0;
 #endif

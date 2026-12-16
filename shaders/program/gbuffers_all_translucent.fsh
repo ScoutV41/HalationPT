@@ -724,6 +724,9 @@ void main() {
             fragment_color.a = fresnel_dielectric(NoV, material.f0.x).x;
         } else {
             float water_fresnel = fresnel_dielectric(NoV, material.f0.x).x;
+#ifdef ECLIPSE_WATER
+            water_fresnel = clamp01(mix(water_fresnel, pow(1.0 - clamp01(NoV), 4.0), 0.35));
+#endif
             fragment_color = water_absorption_approx(
                 fragment_color,
                 water_shadow,
@@ -734,6 +737,20 @@ void main() {
                 cloud_shadows,
                 water_transmittance
             );
+#ifdef ECLIPSE_WATER
+            // Gentle animated shoreline foam on shallow water tops
+            if (isEyeInWater != 1 && tbn[2].y > 0.5 && layer_dist > eps && layer_dist < 0.85) {
+                float shore_t = 1.0 - smoothstep(0.05, 0.85, layer_dist);
+                vec2 foam_uv = world_pos.xz * 0.14 + vec2(0.03, 0.02) * frameTimeCounter;
+                float foam_n = texture(noisetex, foam_uv).x * 0.65
+                    + texture(noisetex, foam_uv * 2.3 - vec2(0.025, 0.015) * frameTimeCounter).y * 0.35;
+                float foam = smoothstep(0.45, 0.82, foam_n + 0.45 * shore_t) * shore_t * 0.55;
+                vec3 foam_lit = (light_color * water_shadow * cloud_shadows + ambient_color * light_levels.y) * vec3(0.88, 0.94, 0.98);
+                fragment_color.rgb = mix(fragment_color.rgb, foam_lit, foam);
+                fragment_color.a = mix(fragment_color.a, 1.0, foam * 0.75);
+                water_transmittance *= (1.0 - foam * 0.75);
+            }
+#endif
         }
     }
 #endif

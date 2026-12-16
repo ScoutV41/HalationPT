@@ -105,6 +105,17 @@ vec4 draw_crepuscular_rays(
 
     float LoV = dot(ray_direction_world, light_dir);
 
+#ifdef ECLIPSE_ATMOSPHERE
+    float forwards = henyey_greenstein_phase(LoV, 0.65);
+
+    float phase = mix(0.65, 1.85, time_sunrise + time_sunset)
+            * forwards
+        + 0.45 * henyey_greenstein_phase(LoV, -0.2);
+
+    scattering *= scattering_coeff * step_transmitted_fraction * light_color
+        * step_length * clouds_params.high_and_rays.w;
+    scattering *= (6.0 * CREPUSCULAR_RAYS_INTENSITY * mix(1.35, 2.15, time_sunrise + time_sunset)) * phase;
+#else
     float forwards = henyey_greenstein_phase(LoV, 0.5);
 
     float phase = mix(0.5, 1.5, time_sunrise + time_sunset)
@@ -115,6 +126,7 @@ vec4 draw_crepuscular_rays(
     scattering *= scattering_coeff * step_transmitted_fraction * light_color
         * step_length * clouds_params.high_and_rays.w;
     scattering *= (6.0 * CREPUSCULAR_RAYS_INTENSITY) * phase;
+#endif
     transmittance
         = mix(vec3(1.0), transmittance, clouds_params.high_and_rays.w);
 

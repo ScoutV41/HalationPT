@@ -269,7 +269,7 @@ void draw_histogram(ivec2 texel) {
 void main() {
     ivec2 pixel = ivec2(gl_FragCoord.xy);
 
-#ifdef TAA
+#if defined TAA && !defined FSR1
     ivec2 size = textureSize(colortex0, 0);
     ivec2 last_texel = max(rtgi_active_size(size) - 1, ivec2(0));
     vec2 jitter = rtgi_raster_jitter(taa_offset, size);
@@ -360,7 +360,13 @@ void main() {
         current_color = reinhard_inverse(mix(current_color, history_color, history_weight));
     }
     result = vec4(min(current_color, vec3(65504.0)), min(history.age + 1.0, 64.0));
-#else // TAA disabled
+#else // TAA disabled or FSR1 active (preserve low-res lattice for EASU)
+#ifdef FSR1
+    ivec2 active_size = max(rtgi_active_size(textureSize(colortex0, 0)), ivec2(1));
+    if (!rtgi_in_bounds(pixel, active_size)) {
+        discard;
+    }
+#endif
     result = vec4(scene_color(pixel), 1.0);
 #endif
 

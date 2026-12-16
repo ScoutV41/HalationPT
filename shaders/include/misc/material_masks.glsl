@@ -12,6 +12,9 @@
 #define MATERIAL_OPEN_EYEBLOSSOM 59
 #define MATERIAL_NETHER_PORTAL 62
 #define MATERIAL_END_PORTAL 63
+
+// Metallic/gem ore blocks (Subtle Ore Glint)
+#define MATERIAL_ORE 111
 #define MATERIAL_ITEM 100
 #define MATERIAL_BOAT 101
 #define MATERIAL_LIGHTNING_BOLT 102

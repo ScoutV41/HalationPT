@@ -616,8 +616,44 @@ void main() {
         }
 #endif
 
+#if defined WORLD_OVERWORLD && defined ORE_GLINT
+        // Subtle ore glint: view-angle-dependent shimmer on metallic/gem ores.
+        // Uses a world-space hash so the sparkle is temporally stable for TAA.
+        if (material_mask == MATERIAL_ORE) {
+            vec3 cell_pos = floor(position_world * 8.0);
+            float cell_random = fract(
+                sin(dot(cell_pos, vec3(12.9898, 78.233, 37.719))) * 43758.5453
+            );
+
+            float fresnel = pow5(1.0 - NoV);
+            float twinkle
+                = 0.5 + 0.5 * sin(frameTimeCounter * 1.5 + cell_random * tau);
+            float darkness = sqr(1.0 - light_levels.y);
+
+            fragment_color += sqr(fresnel) * twinkle * darkness * 0.10
+                * vec3(1.0, 0.95, 0.85);
+        }
+#endif
+
         vec4 fog = common_fog(view_distance, false);
         fragment_color = fragment_color * fog.a + fog.rgb;
+
+#if defined WORLD_OVERWORLD
+        // Cave ambience mist: subtle depth fog where skylight is near zero.
+        // Blocked where torch light is strong so path-traced torch shadows
+        // and torch-lit areas are not washed out.
+        if (CAVE_AMBIENCE_BOOST > 0.0) {
+            float cave_mist = CAVE_AMBIENCE_BOOST
+                * pow6(1.0 - light_levels.y)
+                * (1.0 - pow8(light_levels.x))
+                * linear_step(0.0, 32.0, view_distance);
+
+            vec3 mist_color = ambient_color * rcp_pi;
+            fragment_color = mix(
+                fragment_color, mist_color, clamp01(cave_mist) * 0.25
+            );
+        }
+#endif
 
 #if defined WORLD_OVERWORLD
         // Apply clouds in front of terrain
