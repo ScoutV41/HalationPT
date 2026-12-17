@@ -65,6 +65,11 @@ vec3 get_bloom() {
 // colortex5 so the streak is tonemapped together with the scene. Uses
 // quadratic tap spacing for a long, thin streak from few texture reads.
 vec3 anamorphic_flare(float exposure) {
+    // Zero-cost early exit: skip all 32 texture fetches when dialed out
+    if (CINEMATIC_ANAMORPHIC_INTENSITY <= 0.001) {
+        return vec3(0.0);
+    }
+
     const float bright_pass_threshold = 2.0;
     const vec3 streak_tint = vec3(0.45, 0.65, 1.0); // cool lens-coating tint
 

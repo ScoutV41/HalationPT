@@ -155,7 +155,7 @@ vec3 apply_chromatic_aberration(vec3 color) {
 #if defined LENS_RAINDROPS
 
 #ifndef LENS_RAINDROPS_INTENSITY
-#define LENS_RAINDROPS_INTENSITY 1.0
+#define LENS_RAINDROPS_INTENSITY 1.0 // [0.0 0.25 0.5 0.75 1.0 1.25 1.5 1.75 2.0]
 #endif
 
 // Camera-lens raindrops: procedural droplets that randomly form on the lens
