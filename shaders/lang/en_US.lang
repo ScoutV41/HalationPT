@@ -443,6 +443,10 @@ option.VIGNETTE                        = Vignette
 option.VIGNETTE.comment                = Darkens the edges of the screen
 option.VIGNETTE_INTENSITY              = Vignette Intensity
 option.VIGNETTE_INTENSITY.comment      = Adjusts the intensity of Vignette
+option.LENS_RAINDROPS                  = Camera Lens Raindrops
+option.LENS_RAINDROPS.comment          = Procedural water droplets form on the camera lens during rain under open sky. They slowly streak downward with gravity, slightly refract the image and fade away when stepping indoors
+option.LENS_RAINDROPS_INTENSITY        = Lens Raindrops Intensity
+option.LENS_RAINDROPS_INTENSITY.comment = Adjusts the number, size and refraction strength of the lens raindrops
 
 value.DOF_FOCUS.-1.0                   = Automatic
 

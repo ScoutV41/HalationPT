@@ -28,9 +28,17 @@ uniform sampler2D DEBUG_SAMPLER;
 uniform float viewHeight;
 uniform float frameTimeCounter;
 
-#ifdef CINEMATIC_CHROMATIC_ABERRATION
+#if defined CINEMATIC_CHROMATIC_ABERRATION
 uniform vec2 view_pixel_size;
+#endif
+#if defined CINEMATIC_CHROMATIC_ABERRATION || defined LENS_RAINDROPS
 uniform int isEyeInWater;
+#endif
+
+#ifdef LENS_RAINDROPS
+uniform float rainStrength;
+uniform ivec2 eyeBrightnessSmooth;
+uniform float viewWidth;
 #endif
 
 #if defined WORLD_NETHER
@@ -127,6 +135,122 @@ vec3 apply_chromatic_aberration(vec3 color) {
 }
 #endif
 
+#if defined LENS_RAINDROPS
+
+#ifndef LENS_RAINDROPS_INTENSITY
+#define LENS_RAINDROPS_INTENSITY 1.0
+#endif
+
+// Camera-lens raindrops: procedural droplets that randomly form on the lens
+// while it rains under open sky, slowly streak downward under gravity while
+// refracting the image, and fade away when the camera steps indoors.
+
+float lens_raindrops_hash(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+
+// Evaluates the droplet owned by one grid cell at the absolute grid position p
+// and keeps it whenever it is the strongest droplet found so far.
+
+void lens_raindrops_cell(vec2 cell, vec2 p, float intensity, inout float mask, inout vec2 refraction, inout float highlight) {
+    float h = lens_raindrops_hash(cell);
+
+    // One droplet slot per cell, recycled over time with a random phase
+    float period = mix(2.5, 6.5, fract(h * 7.31));
+    float phase = frameTimeCounter / period + fract(h * 13.73);
+    float cycle = floor(phase);
+    float t = fract(phase);
+
+    // Each cycle the slot spawns a droplet with some probability, so droplets
+    // randomly form and disappear instead of covering the whole lens
+    float density = clamp(0.10 + 0.45 * intensity, 0.05, 0.90);
+    float roll = lens_raindrops_hash(cell + vec2(mod(cycle, 64.0) + 0.5));
+    if (roll > density) return;
+
+    // Droplet size, random spawn point within the cell and fall distance
+    float radius = mix(0.10, 0.20, fract(h * 3.77)) * (0.7 + 0.3 * clamp(intensity, 0.0, 1.5));
+    vec2 spawn = cell + vec2(fract(h * 5.17), mix(0.72, 0.92, fract(h * 9.41)));
+    float fall = mix(0.6, 1.1, fract(h * 11.3));
+    vec2 local = p - (spawn + vec2(0.0, -fall * t * t)); // gravity
+
+    // The droplet elongates vertically as it accelerates downward
+    local.y /= 1.0 + 2.5 * t * t;
+
+    float d = length(local) / radius;
+    if (d >= 1.0) return;
+
+    // Fades in on formation and evaporates toward the end of the fall
+    float life = smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.75, 1.0, t));
+    float m = (1.0 - smoothstep(0.85, 1.0, d)) * life;
+    if (m <= 0.0) return;
+
+    // Spherical-cap normal drives the refraction offset
+    vec2 n_xy = local / max(radius, 1e-4);
+    float n_z = sqrt(max(1.0 - dot(n_xy, n_xy), 0.0));
+    vec2 r = n_xy * (1.0 - n_z) * radius * 0.35;
+
+    // Specular catchlight from the upper left
+    float hl = pow(clamp(dot(vec3(n_xy, n_z), normalize(vec3(-0.4, 0.6, 0.6))), 0.0, 1.0), 24.0);
+
+    if (m > mask) {
+        mask = m;
+        refraction = r;
+        highlight = hl * m;
+    }
+}
+
+vec3 apply_lens_raindrops(vec3 color) {
+    // Only while raining and under open sky. Both inputs are already smoothed,
+    // so droplets fade away instead of popping when stepping under a roof.
+    float sky_exposure = clamp(float(eyeBrightnessSmooth.y) / 240.0, 0.0, 1.0);
+    float visibility = rainStrength * sky_exposure;
+    if (visibility < 1e-3 || isEyeInWater != 0) return color;
+
+    float intensity = clamp(LENS_RAINDROPS_INTENSITY, 0.0, 2.0);
+
+    // Aspect-corrected cell grid so droplets stay circular
+    const float cell_size = 0.15;
+    vec2 grid_pos = vec2(uv.x * viewWidth / viewHeight, uv.y) / cell_size;
+    vec2 cell = floor(grid_pos);
+
+    // Droplets are continuous across cell borders, so neighbouring cells are
+    // evaluated as well and the strongest droplet wins
+    float mask = 0.0;
+    vec2 refraction = vec2(0.0);
+    float highlight = 0.0;
+
+    for (int j = -1; j <= 1; j++) {
+        for (int i = -1; i <= 1; i++) {
+            lens_raindrops_cell(cell + vec2(float(i), float(j)), grid_pos, intensity, mask, refraction, highlight);
+        }
+    }
+
+    if (mask > 0.0) {
+        float amount = mask * visibility;
+        float refract_scale = (0.4 + 0.6 * clamp(intensity, 0.0, 1.0)) * cell_size;
+        vec2 through_uv = clamp(uv + refraction * refract_scale, vec2(0.0), vec2(1.0));
+
+        vec3 through = display_eotf(max0(texture(colortex0, through_uv).rgb));
+
+        // Subtle chromatic dispersion inside the droplet
+        vec2 split = refraction * refract_scale * 0.25;
+        through.r = display_eotf(max0(texture(colortex0, clamp(through_uv + split, vec2(0.0), vec2(1.0)))).rgb).r;
+        through.b = display_eotf(max0(texture(colortex0, clamp(through_uv - split, vec2(0.0), vec2(1.0)))).rgb).b;
+
+        vec3 result = color * (1.0 - 0.15 * amount); // faint contact shadow
+        result = mix(result, through, amount);
+        result += highlight * visibility * 0.3;
+
+        color = result;
+    }
+
+    return color;
+}
+
+#endif
+
 // FidelityFX contrast-adaptive sharpening filter
 // https://github.com/GPUOpen-Effects/FidelityFX-CAS
 vec3 cas_filter(sampler2D sampler, ivec2 texel, const float sharpness) {
@@ -198,6 +322,10 @@ void main() {
 
 #ifdef CINEMATIC_CHROMATIC_ABERRATION
     fragment_color = apply_chromatic_aberration(fragment_color);
+#endif
+
+#ifdef LENS_RAINDROPS
+    fragment_color = apply_lens_raindrops(fragment_color);
 #endif
 
     fragment_color = dither_8bit(fragment_color, bayer16(vec2(texel)));
