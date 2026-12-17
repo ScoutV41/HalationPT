@@ -74,7 +74,10 @@ uniform float atmosphere_saturation_boost_amount;
 #ifdef BIOME_ADAPTIVE_ATMOSPHERE
 // Biome-Adaptive Atmosphere blend weights (x: hot & dry, y: cold & snowy,
 // z: humid & swampy), computed from already-smoothed custom uniforms
+#ifndef BIOME_ATMO_WEIGHT_DECLARED
+#define BIOME_ATMO_WEIGHT_DECLARED
 uniform vec3 biome_atmo_weight;
+#endif
 #endif
 
 float atmosphere_mie_phase(float nu, bool use_klein_nishina_phase) {

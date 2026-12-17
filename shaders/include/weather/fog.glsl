@@ -11,7 +11,10 @@ uniform float biome_pale_garden;
 #ifdef BIOME_ADAPTIVE_ATMOSPHERE
 // Biome-Adaptive Atmosphere blend weights (x: hot & dry, y: cold & snowy,
 // z: humid & swampy), computed from already-smoothed custom uniforms
+#ifndef BIOME_ATMO_WEIGHT_DECLARED
+#define BIOME_ATMO_WEIGHT_DECLARED
 uniform vec3 biome_atmo_weight;
+#endif
 #endif
 
 OverworldFogParameters get_fog_parameters(Weather weather) {
