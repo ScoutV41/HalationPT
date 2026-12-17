@@ -31,7 +31,7 @@ uniform float frameTimeCounter;
 #if defined CINEMATIC_CHROMATIC_ABERRATION
 uniform vec2 view_pixel_size;
 #endif
-#if defined CINEMATIC_CHROMATIC_ABERRATION || defined LENS_RAINDROPS || defined ENVIRONMENTAL_LENS_VIGNETTE
+#if defined CINEMATIC_CHROMATIC_ABERRATION || defined LENS_RAINDROPS || defined ENVIRONMENTAL_LENS_VIGNETTE || defined IMMERSIVE_STATUS_VIGNETTES
 uniform int isEyeInWater;
 #endif
 
@@ -43,12 +43,19 @@ uniform float viewWidth;
 uniform ivec2 eyeBrightnessSmooth;
 #endif
 
-#if defined HANDHELD_CAMERA_SWAY || defined ENVIRONMENTAL_LENS_VIGNETTE
+#if defined HANDHELD_CAMERA_SWAY || defined ENVIRONMENTAL_LENS_VIGNETTE || defined IMMERSIVE_STATUS_VIGNETTES
 uniform float aspectRatio;
 #endif
 
 #if defined ENVIRONMENTAL_LENS_VIGNETTE
 uniform float biome_snowy;
+#endif
+
+#if defined IMMERSIVE_STATUS_VIGNETTES
+uniform float blindness;
+uniform float darknessFactor;
+uniform float status_freezing; // smoothed custom uniform defined in shaders.properties
+uniform float status_sneak;    // smoothed custom uniform defined in shaders.properties
 #endif
 
 #if defined WORLD_NETHER
@@ -379,6 +386,115 @@ vec3 apply_environmental_lens_vignette(vec3 color) {
 
 #endif
 
+#if defined IMMERSIVE_STATUS_VIGNETTES
+
+#ifndef IMMERSIVE_STATUS_VIGNETTES_STRENGTH
+#define IMMERSIVE_STATUS_VIGNETTES_STRENGTH 1.0 // [0.0 0.25 0.5 0.75 1.0 1.25 1.5 1.75 2.0]
+#endif
+
+// Immersive status vignettes: subtle screen-edge cues driven by the player's
+// own state. A creeping frost rim forms while frozen in powder snow, a
+// rhythmic dark pulse vignette plays during the Warden's darkness or
+// blindness, and sneaking applies a gentle "Stealth Focus" with darkened
+// peripherals and a slightly contrastier center. Every effect is anchored to
+// the edges of the screen and fades to nothing at the center.
+
+float status_vignette_hash(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+
+// Smooth value noise in [0, 1]
+float status_vignette_noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float n00 = status_vignette_hash(i);
+    float n10 = status_vignette_hash(i + vec2(1.0, 0.0));
+    float n01 = status_vignette_hash(i + vec2(0.0, 1.0));
+    float n11 = status_vignette_hash(i + vec2(1.0, 1.0));
+    return mix(mix(n00, n10, f.x), mix(n01, n11, f.x), f.y);
+}
+
+vec3 apply_immersive_status_vignettes(vec3 color) {
+    float strength = clamp(IMMERSIVE_STATUS_VIGNETTES_STRENGTH, 0.0, 2.0);
+    if (strength <= 0.0) return color;
+
+    float t = frameTimeCounter;
+
+    // Chebyshev edge distance: 0 at the center, 1 along all four screen edges
+    vec2 centered = (uv - 0.5) * vec2(aspectRatio, 1.0);
+    vec2 edge_q = abs(uv - 0.5) * 2.0;
+    float edge_dist = max(edge_q.x, edge_q.y);
+
+    // Cap applied to every effect so high slider values stay non-intrusive
+    float amount = min(strength, 1.5);
+
+    // --------------------------
+    //   Creeping frost rim
+    // --------------------------
+
+    // status_freezing (shaders.properties) rises slowly while the camera is
+    // inside powder snow and melts back faster after leaving, so the rim
+    // creeps in instead of popping.
+    if (status_freezing > 1e-3) {
+        // Slowly drifting noise gives the rim an irregular, crystalline
+        // boundary that stays anchored to the edges of the screen
+        vec2 frost_p = centered * 2.2 + vec2(t * 0.05, -t * 0.04);
+        float drift = status_vignette_noise(frost_p) - 0.5;
+
+        float boundary = edge_dist - drift * 0.35 * (1.0 - edge_dist);
+        float rim = smoothstep(0.58, 0.96, boundary);
+
+        float coverage = clamp(rim * status_freezing * 0.45 * amount, 0.0, 1.0);
+
+        // Icy, slightly lifted tint toward the edges of the screen
+        vec3 icy = vec3(0.72, 0.82, 0.96);
+        color = mix(color, mix(color, icy, 0.30) + vec3(0.06 * rim), coverage);
+    }
+
+    // ------------------------------
+    //   Rhythmic dark pulse vignette
+    // ------------------------------
+
+    // The Warden's darkness (darknessFactor) and blindness share one
+    // heartbeat-shaped pulse so both read as a rhythm rather than a flat dim
+    float dark_env = max(blindness, darknessFactor);
+    if (dark_env > 1e-3) {
+        // One thump every ~1.8 s, with a short decay after each peak
+        float beat = pow(max(0.0, sin(t * 3.49)), 6.0);
+        float pulse = dark_env * (0.55 + 0.45 * beat);
+
+        // Only the edges darken; the center of the view stays usable
+        float vign = smoothstep(0.25, 1.0, edge_dist);
+        color *= 1.0 - vign * pulse * 0.45 * amount;
+    }
+
+    // -----------------
+    //   Stealth Focus
+    // -----------------
+
+    // Sneaking narrows attention: the periphery dims slightly and the center
+    // gains a touch of contrast. status_sneak is smoothed so the change eases
+    // in and out instead of popping.
+    if (status_sneak > 1e-3) {
+        float sneak = status_sneak * amount;
+
+        float periph = smoothstep(0.35, 1.0, edge_dist);
+        color *= 1.0 - periph * sneak * 0.22;
+
+        // Contrast boost around mid-gray, masked to the center of the screen
+        float center_mask = 1.0 - smoothstep(0.15, 0.60, edge_dist);
+        vec3 boosted = clamp((color - 0.5) * (1.0 + 0.12 * sneak) + 0.5, 0.0, 1.0);
+        color = mix(color, boosted, center_mask);
+    }
+
+    return color;
+}
+
+#endif
+
 // FidelityFX contrast-adaptive sharpening filter
 // https://github.com/GPUOpen-Effects/FidelityFX-CAS
 vec3 cas_filter(sampler2D sampler, ivec2 texel, const float sharpness) {
@@ -532,6 +648,10 @@ void main() {
 
 #ifdef ENVIRONMENTAL_LENS_VIGNETTE
     fragment_color = apply_environmental_lens_vignette(fragment_color);
+#endif
+
+#ifdef IMMERSIVE_STATUS_VIGNETTES
+    fragment_color = apply_immersive_status_vignettes(fragment_color);
 #endif
 
     fragment_color = dither_8bit(fragment_color, bayer16(vec2(texel)));

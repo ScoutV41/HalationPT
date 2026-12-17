@@ -461,6 +461,11 @@ option.ENVIRONMENTAL_LENS_VIGNETTE.comment = Procedural lens effects driven by t
 option.ENVIRONMENTAL_LENS_VIGNETTE_STRENGTH = Environmental Lens Vignette Strength
 option.ENVIRONMENTAL_LENS_VIGNETTE_STRENGTH.comment = Adjusts the intensity of the ice frost rim and the underwater refraction vignette
 
+option.IMMERSIVE_STATUS_VIGNETTES = Immersive Status Vignettes
+option.IMMERSIVE_STATUS_VIGNETTES.comment = Subtle screen-edge cues driven by the player's state. A frost rim creeps in from the edges while frozen in powder snow, a rhythmic dark pulse vignette plays during the Warden's darkness or blindness, and sneaking applies a gentle Stealth Focus with darkened peripherals and a slightly contrastier center
+option.IMMERSIVE_STATUS_VIGNETTES_STRENGTH = Immersive Status Vignettes Strength
+option.IMMERSIVE_STATUS_VIGNETTES_STRENGTH.comment = Adjusts the intensity of the frost rim, the dark pulse vignette and the stealth focus effect
+
 value.DOF_FOCUS.-1.0                   = Automatic
 
 option.tonemap                         = Tonemap Operator
