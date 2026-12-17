@@ -448,6 +448,11 @@ option.LENS_RAINDROPS.comment          = Procedural water droplets form on the c
 option.LENS_RAINDROPS_INTENSITY        = Lens Raindrops Intensity
 option.LENS_RAINDROPS_INTENSITY.comment = Adjusts the number, size and refraction strength of the lens raindrops
 
+option.ENVIRONMENTAL_LENS_VIGNETTE = Environmental Lens Vignette
+option.ENVIRONMENTAL_LENS_VIGNETTE.comment = Procedural lens effects driven by the environment. Inside powder snow or cold, dark surroundings, crystalline ice frost creeps in around the edges of the screen and melts back near warm block light such as torches and lava. Submerged underwater, the edges of the view refract and darken like water pressing against the camera lens
+option.ENVIRONMENTAL_LENS_VIGNETTE_STRENGTH = Environmental Lens Vignette Strength
+option.ENVIRONMENTAL_LENS_VIGNETTE_STRENGTH.comment = Adjusts the intensity of the ice frost rim and the underwater refraction vignette
+
 value.DOF_FOCUS.-1.0                   = Automatic
 
 option.tonemap                         = Tonemap Operator

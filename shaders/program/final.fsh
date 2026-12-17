@@ -31,18 +31,24 @@ uniform float frameTimeCounter;
 #if defined CINEMATIC_CHROMATIC_ABERRATION
 uniform vec2 view_pixel_size;
 #endif
-#if defined CINEMATIC_CHROMATIC_ABERRATION || defined LENS_RAINDROPS
+#if defined CINEMATIC_CHROMATIC_ABERRATION || defined LENS_RAINDROPS || defined ENVIRONMENTAL_LENS_VIGNETTE
 uniform int isEyeInWater;
 #endif
 
 #ifdef LENS_RAINDROPS
 uniform float rainStrength;
-uniform ivec2 eyeBrightnessSmooth;
 uniform float viewWidth;
 #endif
+#if defined LENS_RAINDROPS || defined ENVIRONMENTAL_LENS_VIGNETTE
+uniform ivec2 eyeBrightnessSmooth;
+#endif
 
-#ifdef HANDHELD_CAMERA_SWAY
+#if defined HANDHELD_CAMERA_SWAY || defined ENVIRONMENTAL_LENS_VIGNETTE
 uniform float aspectRatio;
+#endif
+
+#if defined ENVIRONMENTAL_LENS_VIGNETTE
+uniform float biome_snowy;
 #endif
 
 #if defined WORLD_NETHER
@@ -255,6 +261,124 @@ vec3 apply_lens_raindrops(vec3 color) {
 
 #endif
 
+#if defined ENVIRONMENTAL_LENS_VIGNETTE
+
+#ifndef ENVIRONMENTAL_LENS_VIGNETTE_STRENGTH
+#define ENVIRONMENTAL_LENS_VIGNETTE_STRENGTH 1.0 // [0.0 0.25 0.5 0.75 1.0 1.25 1.5 1.75 2.0]
+#endif
+
+// Environmental lens vignette: two procedural edge effects driven by what
+// surrounds the camera. Inside powder snow or cold, dark surroundings a
+// crystalline ice-frost rim creeps in from the edges of the screen and melts
+// back near warm block light such as torches and lava. Submerged underwater,
+// the edges of the view refract like water pressing against the lens.
+
+float environmental_lens_hash(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+
+// Smooth value noise in [0, 1]
+float environmental_lens_noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float n00 = environmental_lens_hash(i);
+    float n10 = environmental_lens_hash(i + vec2(1.0, 0.0));
+    float n01 = environmental_lens_hash(i + vec2(0.0, 1.0));
+    float n11 = environmental_lens_hash(i + vec2(1.0, 1.0));
+    return mix(mix(n00, n10, f.x), mix(n01, n11, f.x), f.y);
+}
+
+vec3 apply_environmental_lens_vignette(vec3 color) {
+    float strength = clamp(ENVIRONMENTAL_LENS_VIGNETTE_STRENGTH, 0.0, 2.0);
+    if (strength <= 0.0) return color;
+
+    float t = frameTimeCounter;
+
+    // Chebyshev edge distance: 0 at the center, 1 along all four screen edges
+    vec2 centered = (uv - 0.5) * vec2(aspectRatio, 1.0);
+    vec2 edge_q = abs(uv - 0.5) * 2.0;
+    float edge_dist = max(edge_q.x, edge_q.y);
+
+    // Eye light levels, both already temporally smoothed
+    float blocklight = clamp(float(eyeBrightnessSmooth.x) / 240.0, 0.0, 1.0);
+    float skylight   = clamp(float(eyeBrightnessSmooth.y) / 240.0, 0.0, 1.0);
+
+    // --------------------------
+    //   Crystalline ice frost
+    // --------------------------
+
+    // Frost only forms inside powder snow, or in dark, cold (snowy)
+    // surroundings away from both skylight and block light. It never forms
+    // while the camera is submerged in water or lava.
+    float frost_allowed = float(isEyeInWater == 0 || isEyeInWater == 3);
+    float darkness = 1.0 - smoothstep(0.05, 0.45, max(skylight, blocklight));
+    float frost_environment = frost_allowed * max(float(isEyeInWater == 3), biome_snowy * darkness);
+
+    // Warm block light such as torches and lava melts the frost back
+    float warmth = smoothstep(0.05, 0.55, blocklight);
+    float frost_amount = frost_environment * (1.0 - 0.9 * warmth);
+
+    if (frost_amount > 1e-3) {
+        // Slowly drifting noise gives the rim an irregular, crystalline
+        // boundary. The perturbation fades toward the border so the frost
+        // always stays anchored to the edges of the screen.
+        vec2 frost_p = centered * 2.5 + vec2(t * 0.04, -t * 0.03);
+        float drift = environmental_lens_noise(frost_p) - 0.5;
+        float facets = abs(environmental_lens_noise(frost_p * 2.3 + 17.3) - 0.5) * 2.0 - 0.5;
+
+        float boundary = edge_dist - (drift * 0.45 + facets * 0.18) * (1.0 - edge_dist);
+        float rim = smoothstep(0.60, 0.95, boundary);
+
+        if (rim > 0.0) {
+            // Crystalline refraction inside the frost
+            vec2 refract_offset = facets * rim * 0.012 * vec2(0.8, -0.6);
+            vec3 through = display_eotf(max0(texture(colortex0, clamp(uv + refract_offset, vec2(0.0), vec2(1.0))).rgb));
+
+            // Rare glints that blink as the frost slowly shifts
+            vec2 cell = floor(centered * 18.0 + drift * 6.0);
+            float glint = smoothstep(0.995, 1.0, environmental_lens_hash(cell + floor(t * 2.0) * 0.37));
+
+            vec3 icy = vec3(0.70, 0.80, 0.95);
+            float color_luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
+            vec3 frosted = mix(mix(vec3(color_luma), icy, 0.45), through, 0.5) + glint * icy * rim * 0.6;
+
+            float coverage = clamp(rim * frost_amount * strength * 0.9, 0.0, 1.0);
+            color = mix(color, frosted, coverage);
+        }
+    }
+
+    // ------------------------------
+    //   Underwater refraction edge
+    // ------------------------------
+
+    if (isEyeInWater == 1) {
+        // Organic, slowly moving wobble from two decorrelated noise channels
+        vec2 water_p = centered * 2.0;
+        vec2 wobble = vec2(
+            environmental_lens_noise(water_p * 1.5 + vec2(t * 0.32, t * 0.21)) - 0.5,
+            environmental_lens_noise(water_p * 1.5 + vec2(t * 0.26 + 7.3, t * 0.18 + 3.1)) - 0.5
+        );
+
+        float edge_v = smoothstep(0.30, 1.0, edge_dist);
+
+        // Water pressing against the lens bends the image near the edges
+        vec2 refract_uv = clamp(uv + wobble * (edge_v * edge_v) * 0.05 * strength, vec2(0.0), vec2(1.0));
+        vec3 through = display_eotf(max0(texture(colortex0, refract_uv).rgb));
+        color = mix(color, through, edge_v * 0.85);
+
+        // Faint darkening with a cool tint right at the very edge
+        float rim_v = smoothstep(0.75, 1.0, edge_dist + wobble.x * 0.1);
+        color = mix(color, color * vec3(0.65, 0.80, 0.85), rim_v * 0.5 * min(strength, 1.0));
+    }
+
+    return color;
+}
+
+#endif
+
 // FidelityFX contrast-adaptive sharpening filter
 // https://github.com/GPUOpen-Effects/FidelityFX-CAS
 vec3 cas_filter(sampler2D sampler, ivec2 texel, const float sharpness) {
@@ -404,6 +528,10 @@ void main() {
 
 #ifdef LENS_RAINDROPS
     fragment_color = apply_lens_raindrops(fragment_color);
+#endif
+
+#ifdef ENVIRONMENTAL_LENS_VIGNETTE
+    fragment_color = apply_environmental_lens_vignette(fragment_color);
 #endif
 
     fragment_color = dither_8bit(fragment_color, bayer16(vec2(texel)));
