@@ -390,6 +390,10 @@ option.WATER_ABSORPTION_R_UNDERWATER   = §c▍ §fRed Absorption - Underwater
 option.WATER_ABSORPTION_G_UNDERWATER   = §a▍ §fGreen Absorption - Underwater
 option.WATER_ABSORPTION_B_UNDERWATER   = §9▍ §fBlue Absorption - Underwater
 option.WATER_SCATTERING_UNDERWATER     = Scattering - Underwater
+option.ENHANCED_UNDERWATER_OPTICS      = Enhanced Underwater Optics
+option.ENHANCED_UNDERWATER_OPTICS.comment = Physically inspired underwater optics: deepens Beer-Lambert depth absorption so red light fades quickly into rich turquoise and abyssal blue, and strengthens animated volumetric sun shafts streaming down through the water surface (sun shafts require Volumetric Light)
+option.ENHANCED_UNDERWATER_INTENSITY   = Underwater Optics Intensity
+option.ENHANCED_UNDERWATER_INTENSITY.comment = Strength of the enhanced depth absorption and underwater sun shafts
 option.ECLIPSE_WATER                   = Eclipse Ocean Water
 option.ECLIPSE_WATER.comment           = Deepens ocean water absorption, sharpens high-angle Fresnel sky reflections, and adds gentle shoreline foam
 

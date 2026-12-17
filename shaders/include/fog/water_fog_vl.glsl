@@ -2,6 +2,7 @@
 #define INCLUDE_FOG_WATER_FOG_VL
 
 #include "/include/lighting/shadows/distortion.glsl"
+#include "/include/fog/underwater_optics.glsl"
 #include "/include/utility/color.glsl"
 #include "/include/utility/fast_math.glsl"
 #include "/include/utility/phase_functions.glsl"
@@ -28,7 +29,13 @@ mat2x3 raymarch_water_fog(
               WATER_ABSORPTION_B_UNDERWATER
           )
         * rec709_to_working_color * 0.85;
+#ifdef ENHANCED_UNDERWATER_OPTICS
+    vec3 scattering_coeff
+        = vec3(WATER_SCATTERING_UNDERWATER) * 0.85
+        * enhanced_underwater_scattering_tint();
+#else
     const vec3 scattering_coeff = vec3(WATER_SCATTERING_UNDERWATER) * 0.85;
+#endif
 
     const uint multiple_scattering_iterations = 4u;
 
@@ -94,6 +101,11 @@ mat2x3 raymarch_water_fog(
         }
     }
 #endif
+#endif
+
+#ifdef ENHANCED_UNDERWATER_OPTICS
+    // Steeper, physically inspired absorption spectrum (underwater_optics.glsl)
+    absorption_coeff = enhanced_underwater_absorption(absorption_coeff);
 #endif
 
     vec3 extinction_coeff = absorption_coeff + scattering_coeff;
@@ -190,6 +202,22 @@ mat2x3 raymarch_water_fog(
         caustics += 0.33
             * texture(noisetex, (caustics_pos + caustics_dir_1 * t) * 0.04).y;
         caustics = linear_step(0.38, 0.52, caustics) + 0.18;
+
+#ifdef ENHANCED_UNDERWATER_OPTICS
+        // Stronger animated shafts: an extra, faster-scrolling layer of
+        // bright cores plus a contrast boost of the base modulation
+        float shafts = texture(
+            noisetex,
+            (caustics_pos + caustics_dir_1 * (t * 2.2)) * 0.011
+        ).y;
+        shafts = linear_step(0.42, 0.58, shafts) * 1.35;
+        caustics = mix(
+            caustics,
+            caustics * caustics * 1.35,
+            ENHANCED_UNDERWATER_INTENSITY * 0.45
+        );
+        caustics *= 1.0 + ENHANCED_UNDERWATER_INTENSITY * shafts;
+#endif
 
         vec3 direct_term = light_color * caustics;
 

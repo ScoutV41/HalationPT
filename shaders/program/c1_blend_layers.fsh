@@ -121,6 +121,7 @@ uniform float time_midnight;
 #define TEMPORAL_REPROJECTION
 
 #include "/include/fog/simple_fog.glsl"
+#include "/include/fog/underwater_optics.glsl"
 #include "/include/misc/lightning_flash.glsl"
 #include "/include/misc/lod_mod_support.glsl"
 #include "/include/misc/material_masks.glsl"
@@ -579,13 +580,16 @@ void main() {
         }
 #endif
         float LoV = dot(direction_world, uw_light_dir);
-        const vec3 underwater_abs
+        vec3 underwater_abs
             = vec3(
                   WATER_ABSORPTION_R_UNDERWATER,
                   WATER_ABSORPTION_G_UNDERWATER,
                   WATER_ABSORPTION_B_UNDERWATER
               )
             * rec709_to_working_color * 0.85;
+#ifdef ENHANCED_UNDERWATER_OPTICS
+        underwater_abs = enhanced_underwater_absorption(underwater_abs);
+#endif
 
         mat2x3 analytic_fog = water_fog_simple(
             light_color,

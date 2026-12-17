@@ -2,6 +2,7 @@
 #define INCLUDE_FOG_SIMPLE_FOG
 
 #include "/include/lighting/colors/blocklight_color.glsl"
+#include "/include/fog/underwater_optics.glsl"
 #include "/include/misc/lod_mod_support.glsl"
 #include "/include/sky/projection.glsl"
 #include "/include/utility/bicubic.glsl"
@@ -216,6 +217,10 @@ mat2x3 water_fog_simple(
     float skylight_factor = cube(light_levels.y);
 
     vec3 scattering_coeff = vec3(WATER_SCATTERING);
+#ifdef ENHANCED_UNDERWATER_OPTICS
+    // Slightly blue-weighted scattering: depth reads turquoise -> abyssal blue
+    scattering_coeff *= enhanced_underwater_scattering_tint();
+#endif
     vec3 extinction_coeff = scattering_coeff + absorption_coeff;
 
     // Multiple scattering approximation from Jessie
