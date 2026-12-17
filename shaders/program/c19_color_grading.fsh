@@ -38,6 +38,12 @@ uniform float biome_cave;
 uniform float time_noon;
 uniform float eye_skylight;
 
+#ifdef BIOME_ADAPTIVE_ATMOSPHERE
+// Biome-Adaptive Atmosphere blend weights (x: hot & dry, y: cold & snowy,
+// z: humid & swampy), computed from already-smoothed custom uniforms
+uniform vec3 biome_atmo_weight;
+#endif
+
 uniform vec2 view_pixel_size;
 
 #include "/include/post_processing/tonemap_operators.glsl"
@@ -258,6 +264,29 @@ vec3 grade_output(vec3 rgb) {
 
 #if MOOD_PRESET != MOOD_DEFAULT
     rgb = apply_mood_grade(rgb);
+#endif
+
+#ifdef BIOME_ADAPTIVE_ATMOSPHERE
+    // Biome-Adaptive Atmosphere: subtle grade shift, faded out underground
+    vec3 atmo_w = biome_atmo_weight * BIOME_ADAPTIVE_ATMOSPHERE_STRENGTH
+        * (1.0 - biome_cave);
+
+    vec3 grade_tint = vec3(1.0);
+    // Hot, dry biomes: warm golden-amber grade
+    grade_tint = mix(grade_tint, vec3(1.03, 1.00, 0.94), atmo_w.x);
+    // Cold, snowy biomes: crisp glacial blue grade
+    grade_tint = mix(grade_tint, vec3(0.95, 0.99, 1.06), atmo_w.y);
+    // Humid, swampy biomes: lush, moody green-teal grade
+    grade_tint = mix(grade_tint, vec3(0.96, 1.02, 0.98), atmo_w.z);
+
+    vec3 tinted = rgb * grade_tint;
+    float grade_luma = dot(rgb, luminance_weights_rec709);
+    tinted *= mix(1.0, grade_luma / max(dot(tinted, luminance_weights_rec709), eps), 0.5);
+    rgb = clamp01(mix(rgb, tinted, 0.6));
+
+    // Slightly more vibrant in hot, dry biomes; moodier in humid ones
+    float sat_luma = dot(rgb, luminance_weights_rec709);
+    rgb = mix(vec3(sat_luma), rgb, 1.0 + 0.04 * atmo_w.x - 0.05 * atmo_w.z);
 #endif
 
     return rgb;

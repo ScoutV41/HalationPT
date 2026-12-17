@@ -8,6 +8,12 @@
 
 uniform float biome_pale_garden;
 
+#ifdef BIOME_ADAPTIVE_ATMOSPHERE
+// Biome-Adaptive Atmosphere blend weights (x: hot & dry, y: cold & snowy,
+// z: humid & swampy), computed from already-smoothed custom uniforms
+uniform vec3 biome_atmo_weight;
+#endif
+
 OverworldFogParameters get_fog_parameters(Weather weather) {
     OverworldFogParameters params;
 
@@ -85,6 +91,33 @@ OverworldFogParameters get_fog_parameters(Weather weather) {
         += desert_sandstorm * desert_sandstorm_scattering;
     params.mie_extinction_coeff
         += desert_sandstorm * desert_sandstorm_extinction;
+#endif
+
+#ifdef BIOME_ADAPTIVE_ATMOSPHERE
+    // Subtle per-biome haze tint. biome_atmo_weight crossfades over ~30 s, so
+    // the shift stays smooth at biome boundaries. Tints are near-white to keep
+    // the optical-depth scale and overall density essentially unchanged.
+    vec3 atmo_w = biome_atmo_weight * BIOME_ADAPTIVE_ATMOSPHERE_STRENGTH;
+
+    // Hot, dry biomes: warm golden-amber haze
+    vec3 rayleigh_tint = vec3(1.0);
+    rayleigh_tint = mix(rayleigh_tint, from_srgb(vec3(1.00, 0.95, 0.88)), 0.5 * atmo_w.x);
+    // Cold, snowy biomes: crisp glacial blue
+    rayleigh_tint = mix(rayleigh_tint, from_srgb(vec3(0.88, 0.96, 1.06)), 0.5 * atmo_w.y);
+    // Humid, swampy biomes: lush, moody green-grey mist
+    rayleigh_tint = mix(rayleigh_tint, from_srgb(vec3(0.90, 1.02, 0.94)), 0.5 * atmo_w.z);
+
+    vec3 mie_tint = vec3(1.0);
+    mie_tint = mix(mie_tint, from_srgb(vec3(1.00, 0.92, 0.80)), 0.6 * atmo_w.x);
+    mie_tint = mix(mie_tint, from_srgb(vec3(0.88, 0.95, 1.06)), 0.6 * atmo_w.y);
+    mie_tint = mix(mie_tint, from_srgb(vec3(0.90, 1.02, 0.94)), 0.6 * atmo_w.z);
+
+    params.rayleigh_scattering_coeff *= rayleigh_tint;
+    params.mie_scattering_coeff *= mie_tint;
+
+    // Humid biomes gain a touch more mist without changing its color
+    params.mie_extinction_coeff *= 1.0 + 0.10 * atmo_w.z;
+    params.mie_scattering_coeff *= 1.0 + 0.10 * atmo_w.z;
 #endif
 
     return params;

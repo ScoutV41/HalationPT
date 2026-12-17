@@ -71,6 +71,12 @@ const mat3x3 air_extinction_coefficients = mat3x3(
 
 uniform float atmosphere_saturation_boost_amount;
 
+#ifdef BIOME_ADAPTIVE_ATMOSPHERE
+// Biome-Adaptive Atmosphere blend weights (x: hot & dry, y: cold & snowy,
+// z: humid & swampy), computed from already-smoothed custom uniforms
+uniform vec3 biome_atmo_weight;
+#endif
+
 float atmosphere_mie_phase(float nu, bool use_klein_nishina_phase) {
     return use_klein_nishina_phase
         ? klein_nishina_phase_area(
@@ -117,6 +123,27 @@ vec3 atmosphere_post_processing(vec3 atmosphere) {
         (1.0 + ATMOSPHERE_SATURATION_BOOST_INTENSITY * atmosphere_saturation_boost_amount + eclipse_sat_boost)
             * (1.0 - rainStrength * ATMOSPHERE_RAIN_DESATURATION_INTENSITY)
     );
+
+#ifdef BIOME_ADAPTIVE_ATMOSPHERE
+    // Subtle biome-dependent sky warmth. In the Nether and the End the
+    // overworld biome weights are zero, so this leaves those skies untouched.
+    vec3 atmo_w = biome_atmo_weight * BIOME_ADAPTIVE_ATMOSPHERE_STRENGTH;
+
+    vec3 sky_tint = vec3(1.0);
+    // Hot, dry biomes: warm golden-amber cast
+    sky_tint = mix(sky_tint, vec3(1.05, 1.00, 0.92), atmo_w.x);
+    // Cold, snowy biomes: crisp glacial blue cast
+    sky_tint = mix(sky_tint, vec3(0.92, 0.98, 1.08), atmo_w.y);
+    // Humid, swampy biomes: lush, moody green-teal cast
+    sky_tint = mix(sky_tint, vec3(0.93, 1.03, 0.98), atmo_w.z);
+
+    vec3 tinted_atmosphere = atmosphere * sky_tint;
+    // Renormalize luminance so the shift reads as hue, not brightness
+    tinted_atmosphere *= dot(atmosphere, luminance_weights_rec2020)
+        / max(dot(tinted_atmosphere, luminance_weights_rec2020), 1e-5);
+
+    atmosphere = mix(atmosphere, tinted_atmosphere, 0.5);
+#endif
 
     return max0(atmosphere);
 }
