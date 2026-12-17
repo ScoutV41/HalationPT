@@ -173,7 +173,7 @@ void main() {
         ? AUTO_EXPOSURE_RATE_DIM_TO_BRIGHT
         : AUTO_EXPOSURE_RATE_BRIGHT_TO_DIM;
 
-#if defined CINEMATIC_EYE_ADAPTATION
+#ifdef CINEMATIC_EYE_ADAPTATION
     // Cinematic eye adaptation: slow the adaptation rate and clamp the
     // per-frame EV jump so transitions between caves and sunlight glide
     // instead of snapping.
