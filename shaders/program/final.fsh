@@ -41,6 +41,10 @@ uniform ivec2 eyeBrightnessSmooth;
 uniform float viewWidth;
 #endif
 
+#ifdef HANDHELD_CAMERA_SWAY
+uniform float aspectRatio;
+#endif
+
 #if defined WORLD_NETHER
 uniform sampler2D shadowtex0;
 #endif
@@ -304,10 +308,83 @@ vec3 cas_filter(sampler2D sampler, ivec2 texel, const float sharpness) {
 }
 
 
+#if defined HANDHELD_CAMERA_SWAY
+
+#ifndef HANDHELD_CAMERA_SWAY_STRENGTH
+#define HANDHELD_CAMERA_SWAY_STRENGTH 1.0 // [0.0 0.25 0.5 0.75 1.0 1.25 1.5 1.75 2.0]
+#endif
+
+// Handheld camera sway: a gentle, multi-frequency drift of the sampled image
+// that mimics a camera operator's breathing and small hand movements, plus a
+// micro-tilt. A 1.01x overscan zoom shrinks the sampled area so the sway and
+// the tilt can never reach past the edges of the frame, and the final clamp
+// guarantees that no black borders can appear at any strength.
+
+float sway_hash(float n) {
+    return fract(sin(n) * 43758.5453123);
+}
+
+// Smooth 1D value noise in [-1, 1] for the slow wandering drift
+float sway_noise(float x) {
+    float i = floor(x);
+    float f = fract(x);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(sway_hash(i), sway_hash(i + 1.0), f) * 2.0 - 1.0;
+}
+
+vec2 handheld_camera_sway_uv(vec2 base_uv) {
+    float strength = clamp(HANDHELD_CAMERA_SWAY_STRENGTH, 0.0, 2.0);
+    if (strength <= 0.0) return base_uv;
+
+    float t = frameTimeCounter;
+
+    // Multi-frequency organic motion: a slow wandering drift, a breathing
+    // oscillation and two faster hand-tremor octaves, decorrelated between
+    // the axes. Peak combined amplitude is ~1.6 units per axis.
+    vec2 sway = vec2(0.0);
+    sway += vec2(sway_noise(t * 0.11), sway_noise(t * 0.11 + 37.7));
+    sway += vec2(sin(t * 1.25), sin(t * 1.05 + 1.3)) * 0.40;
+    sway += vec2(sin(t * 2.9 + 0.7), cos(t * 3.3 + 2.1)) * 0.14;
+    sway += vec2(sin(t * 5.1 + 4.4), cos(t * 4.7 + 0.9)) * 0.07;
+
+    // Map to UV offsets: at strength 1 the drift peaks well under two pixels
+    // per axis at 1080p. The x offset is divided by the aspect ratio so both
+    // axes move by the same number of pixels.
+    vec2 offset = sway * (0.0008 * strength);
+    offset.x /= aspectRatio;
+
+    // Micro-tilt: a slow roll of at most ~0.06 degrees per unit strength
+    float tilt = (0.6 * sin(t * 0.35) + 0.4 * sway_noise(t * 0.07 + 11.3)) * 0.0011 * strength;
+
+    // Safe overscan: the 1% zoom leaves a 0.005 UV margin per edge, which the
+    // offsets and the tilt cannot exceed (worst case ~0.0037 at strength 2)
+    const float overscan = 1.01;
+    vec2 centered = (base_uv - 0.5) / overscan;
+
+    float sin_tilt = sin(tilt);
+    float cos_tilt = cos(tilt);
+    centered = vec2(
+        centered.x * cos_tilt - centered.y * sin_tilt,
+        centered.x * sin_tilt + centered.y * cos_tilt
+    );
+
+    return clamp(centered + offset + 0.5, vec2(0.0), vec2(1.0));
+}
+
+#endif
+
+
 void main() {
 
     ivec2 texel = ivec2(gl_FragCoord.xy);
 
+#ifdef HANDHELD_CAMERA_SWAY
+    // The sway resamples the scene at fractional positions, which the
+    // texel-exact FSR1/CAS fetches cannot do, so the swayed base fetch uses
+    // the bicubic path instead
+    fragment_color = catmull_rom_filter_fast_rgb(colortex0, handheld_camera_sway_uv(uv), 0.6);
+    fragment_color = display_eotf(fragment_color);
+#else
 #ifdef FSR1
     fragment_color = fsr1_rcas(colortex0, texel, FSR1_RCAS_SHARPNESS);
 #else
@@ -318,6 +395,7 @@ void main() {
         fragment_color = catmull_rom_filter_fast_rgb(colortex0, uv, 0.6);
         fragment_color = display_eotf(fragment_color);
     }
+#endif
 #endif
 
 #ifdef CINEMATIC_CHROMATIC_ABERRATION

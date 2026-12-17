@@ -529,6 +529,10 @@ option.CINEMATIC_CHROMATIC_ABERRATION       = Chromatic Aberration
 option.CINEMATIC_CHROMATIC_ABERRATION.comment = Adds subtle color fringing toward the edges of the screen. Amplified slightly while underwater
 option.CINEMATIC_CA_INTENSITY               = Chromatic Aberration Strength
 option.CINEMATIC_CA_INTENSITY.comment       = Strength of the edge chromatic aberration when Chromatic Aberration is enabled
+option.HANDHELD_CAMERA_SWAY                 = Handheld Camera Sway
+option.HANDHELD_CAMERA_SWAY.comment         = Adds a gentle, multi-frequency handheld camera drift with breathing motion and a micro-tilt, like a camera operator during a cinematic walk. A subtle 1% overscan keeps the edges of the screen covered at any strength.\n\nWhile enabled, the final image is resampled with the bicubic filter instead of CAS / FSR 1.0 sharpening.
+option.HANDHELD_CAMERA_SWAY_STRENGTH        = Handheld Sway Strength
+option.HANDHELD_CAMERA_SWAY_STRENGTH.comment = Adjusts the amplitude of the handheld camera drift and micro-tilt. 1.0 is very subtle; up to 2.0 stays border-safe.
 
 value.AUTO_EXPOSURE.AUTO_EXPOSURE_SIMPLE    = Simple
 value.AUTO_EXPOSURE.AUTO_EXPOSURE_HISTOGRAM = Histogram
