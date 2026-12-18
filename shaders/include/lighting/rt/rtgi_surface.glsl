@@ -27,6 +27,13 @@ bool rtgi_in_bounds(ivec2 texel, ivec2 size) {
     return all(greaterThanEqual(texel, ivec2(0))) && all(lessThan(texel, size));
 }
 
+ivec2 rtgi_stats_coord(
+    ivec2 texel, bool even, ivec2 bank_size, ivec2 packed_size
+) {
+    return even ? texel
+                : ivec2(texel.x, packed_size.y - bank_size.y + texel.y);
+}
+
 ivec2 rtgi_anchor(ivec2 texel, RtgiGrid grid) {
     // Partition the full active rectangle into integer bins. Choose the
     // center raster sample, with ties resolved toward the higher coordinate.

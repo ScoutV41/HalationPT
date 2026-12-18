@@ -33,7 +33,6 @@ layout(rgba16f) writeonly uniform image2D rtgi_filtered_img;
 uniform sampler2D rtgi_accum_sampler;
 uniform sampler2D rtgi_history_sampler;
 uniform sampler2D rtgi_stats_even_sampler;
-uniform sampler2D rtgi_stats_odd_sampler;
 #elif RTGI_FILTER_PASS == 3
 uniform sampler2D rtgi_filtered_sampler;
 #else
@@ -63,8 +62,11 @@ const float gauss3_kernel[3] = float[3](0.25, 0.5, 0.25);
 
 vec4 read_filter_input(ivec2 texel, bool even, out float age) {
 #if RTGI_FILTER_PASS == 1
-    vec4 stats = even ? texelFetch(rtgi_stats_even_sampler, texel, 0)
-                      : texelFetch(rtgi_stats_odd_sampler, texel, 0);
+    ivec2 bank_size = textureSize(rtgi_accum_sampler, 0);
+    ivec2 packed_size = textureSize(rtgi_stats_even_sampler, 0);
+    vec4 stats = texelFetch(
+        rtgi_stats_even_sampler, rtgi_stats_coord(texel, even, bank_size, packed_size), 0
+    );
     age = stats.z;
     if (age < 1.0) {
         return no_filter_sample;

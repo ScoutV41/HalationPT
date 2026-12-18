@@ -16,7 +16,6 @@ layout(local_size_x = 8, local_size_y = 8) in;
 layout(rgba32f) uniform image2D rtgi_accum_img;
 layout(rgba32f) uniform image2D rtgi_history_img;
 layout(rgba32f) uniform image2D rtgi_stats_even_img;
-layout(rgba32f) uniform image2D rtgi_stats_odd_img;
 
 uniform sampler2D rtgi_raw_sampler;
 uniform usampler2D rtgi_frame_state_sampler;
@@ -62,11 +61,14 @@ void store_history(
 ) {
     if (even) {
         imageStore(rtgi_accum_img, texel, mean);
-        imageStore(rtgi_stats_even_img, texel, stats);
     } else {
         imageStore(rtgi_history_img, texel, mean);
-        imageStore(rtgi_stats_odd_img, texel, stats);
     }
+    imageStore(
+        rtgi_stats_even_img,
+        rtgi_stats_coord(texel, even, imageSize(rtgi_accum_img), imageSize(rtgi_stats_even_img)),
+        stats
+    );
 #if GI_DEBUG == GI_DEBUG_RESET
     imageStore(rtgi_state_img, texel, vec4(reason, weight, float(valid_raw), alpha));
 #elif GI_DEBUG == GI_DEBUG_REJECT
@@ -107,8 +109,10 @@ RtgiHistory gather_history(
             if (gw > 0.5) {
                 vec4 mean = previous_even ? imageLoad(rtgi_accum_img, current_texel)
                                           : imageLoad(rtgi_history_img, current_texel);
-                vec4 stats = previous_even ? imageLoad(rtgi_stats_even_img, current_texel)
-                                           : imageLoad(rtgi_stats_odd_img, current_texel);
+                vec4 stats = imageLoad(
+                    rtgi_stats_even_img,
+                    rtgi_stats_coord(current_texel, previous_even, imageSize(rtgi_accum_img), imageSize(rtgi_stats_even_img))
+                );
                 if (rtgi_finite(mean) && all(greaterThanEqual(mean.rgb, vec3(0.0)))
                     && rtgi_finite(stats) && stats.x >= 0.0 && stats.y > 0.0
                     && stats.y <= 1.0 && stats.z >= 1.0) {
@@ -145,8 +149,10 @@ RtgiHistory gather_history(
 
             vec4 mean = previous_even ? imageLoad(rtgi_accum_img, tap)
                                       : imageLoad(rtgi_history_img, tap);
-            vec4 stats = previous_even ? imageLoad(rtgi_stats_even_img, tap)
-                                       : imageLoad(rtgi_stats_odd_img, tap);
+            vec4 stats = imageLoad(
+                rtgi_stats_even_img,
+                rtgi_stats_coord(tap, previous_even, imageSize(rtgi_accum_img), imageSize(rtgi_stats_even_img))
+            );
             if (!rtgi_finite(mean) || any(lessThan(mean.rgb, vec3(0.0)))
                 || !rtgi_finite(stats) || stats.x < 0.0 || stats.y <= 0.0
                 || stats.y > 1.0 || stats.z < 1.0) {
@@ -201,8 +207,10 @@ RtgiHistory gather_history(
                 }
                 vec4 mean = previous_even ? imageLoad(rtgi_accum_img, tap)
                                           : imageLoad(rtgi_history_img, tap);
-                vec4 stats = previous_even ? imageLoad(rtgi_stats_even_img, tap)
-                                           : imageLoad(rtgi_stats_odd_img, tap);
+                vec4 stats = imageLoad(
+                    rtgi_stats_even_img,
+                    rtgi_stats_coord(tap, previous_even, imageSize(rtgi_accum_img), imageSize(rtgi_stats_even_img))
+                );
                 if (!rtgi_finite(mean) || any(lessThan(mean.rgb, vec3(0.0)))
                     || !rtgi_finite(stats) || stats.x < 0.0 || stats.y <= 0.0
                     || stats.y > 1.0 || stats.z < 1.0) {

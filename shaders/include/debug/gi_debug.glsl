@@ -180,10 +180,13 @@ vec3 gi_debug_view(ivec2 texel, vec2 uv, vec3 fallback) {
 #elif GI_DEBUG == GI_DEBUG_FILTERED
     return gi_debug_tonemap(texture(rtgi_filtered_sampler, rtgi_uv).rgb);
 #elif GI_DEBUG == GI_DEBUG_VARIANCE
-    ivec2 var_size = rtgi_active_size(textureSize(rtgi_stats_even_sampler, 0));
+    ivec2 var_size = rtgi_active_size(textureSize(rtgi_accum_sampler, 0));
     ivec2 var_texel = clamp(ivec2(uv * vec2(var_size)), ivec2(0), var_size - 1);
-    vec4 stats = ping ? texelFetch(rtgi_stats_even_sampler, var_texel, 0)
-                      : texelFetch(rtgi_stats_odd_sampler, var_texel, 0);
+    vec4 stats = texelFetch(
+        rtgi_stats_even_sampler,
+        rtgi_stats_coord(var_texel, ping, textureSize(rtgi_accum_sampler, 0), textureSize(rtgi_stats_even_sampler, 0)),
+        0
+    );
     vec4 accum_sample = ping ? texelFetch(rtgi_accum_sampler, var_texel, 0)
                              : texelFetch(rtgi_history_sampler, var_texel, 0);
     float m1 = dot(accum_sample.rgb, luminance_weights);
@@ -199,10 +202,13 @@ vec3 gi_debug_view(ivec2 texel, vec2 uv, vec3 fallback) {
                    : mix(col_yellow, col_red, (t_var - 0.66) * 3.0);
     return var_color;
 #elif GI_DEBUG == GI_DEBUG_SPP
-    ivec2 spp_size = rtgi_active_size(textureSize(rtgi_stats_even_sampler, 0));
+    ivec2 spp_size = rtgi_active_size(textureSize(rtgi_accum_sampler, 0));
     ivec2 spp_texel = clamp(ivec2(uv * vec2(spp_size)), ivec2(0), spp_size - 1);
-    vec4 stats = ping ? texelFetch(rtgi_stats_even_sampler, spp_texel, 0)
-                      : texelFetch(rtgi_stats_odd_sampler, spp_texel, 0);
+    vec4 stats = texelFetch(
+        rtgi_stats_even_sampler,
+        rtgi_stats_coord(spp_texel, ping, textureSize(rtgi_accum_sampler, 0), textureSize(rtgi_stats_even_sampler, 0)),
+        0
+    );
     float spp = stats.z * float(RTGI_RAY_COUNT);
     float spp_t = clamp01(spp / max(float(RTGI_SPP_CAP), 1.0));
     return mix(vec3(0.0, 0.15, 0.45), vec3(1.0, 0.85, 0.20), spp_t);
@@ -236,10 +242,13 @@ vec3 gi_debug_view(ivec2 texel, vec2 uv, vec3 fallback) {
     return vec3(1.00, 0.65, 0.00); // Adaptive change
 #elif GI_DEBUG == GI_DEBUG_BYPASS
     // Filter convergence and estimated error of the temporal mean.
-    ivec2 bp_size = rtgi_active_size(textureSize(rtgi_stats_even_sampler, 0));
+    ivec2 bp_size = rtgi_active_size(textureSize(rtgi_accum_sampler, 0));
     ivec2 bp_texel = clamp(ivec2(uv * vec2(bp_size)), ivec2(0), bp_size - 1);
-    vec4 stats = ping ? texelFetch(rtgi_stats_even_sampler, bp_texel, 0)
-                      : texelFetch(rtgi_stats_odd_sampler, bp_texel, 0);
+    vec4 stats = texelFetch(
+        rtgi_stats_even_sampler,
+        rtgi_stats_coord(bp_texel, ping, textureSize(rtgi_accum_sampler, 0), textureSize(rtgi_stats_even_sampler, 0)),
+        0
+    );
     vec4 bp_accum = ping ? texelFetch(rtgi_accum_sampler, bp_texel, 0)
                          : texelFetch(rtgi_history_sampler, bp_texel, 0);
     float bp_count = stats.z * float(RTGI_RAY_COUNT);
