@@ -215,10 +215,6 @@ option.CLOUDS_VOLUMETRIC_PRECOMPUTE_LOCAL_COVERAGE.comment = Cache mesoscale clo
 
 option.CLOUDS_NOCTILUCENT               = Noctilucent Clouds
 
-suffix.BLOCKY_CLOUDS_ALTITUDE            = m
-suffix.BLOCKY_CLOUDS_ALTITUDE_2          = m
-suffix.BLOCKY_CLOUDS_WIND_SPEED          = m/s
-suffix.BLOCKY_CLOUDS_WIND_ANGLE          = °
 
 option.CLOUDS_TEMPORAL_UPSCALING       = Temporal Upscaling
 option.CLOUDS_SCALE                    = Scale
@@ -285,6 +281,11 @@ option.AIR_FOG_CLOUDY_NOISE                 = Cloudy Fog
 option.AIR_FOG_CLOUDY_NOISE.comment         = Subtle cloudy shapes in the fog, best visible in the morning.\nRequires volumetric fog!
 option.AIR_FOG_COLORED_LIGHT_SHAFTS         = Colored Light Shafts
 option.AIR_FOG_COLORED_LIGHT_SHAFTS.comment = Light shafts passing through translucent objects are tinted by their color
+option.AIR_FOG_RAYLEIGH_INTENSITY         = Rayleigh Fog Intensity
+option.AIR_FOG_RAYLEIGH_INTENSITY.comment = Strength of the sky-light-colored (Rayleigh) part of the air fog
+option.AIR_FOG_MIE_INTENSITY              = Mie Fog Intensity
+option.AIR_FOG_MIE_INTENSITY.comment      = Strength of the sun-facing (Mie) glow in the air fog
+
 option.BIOME_ADAPTIVE_ATMOSPHERE            = Biome-Adaptive Atmosphere
 option.BIOME_ADAPTIVE_ATMOSPHERE.comment    = Subtly shifts fog tint, sky warmth and color grading with the biome: hot, dry biomes take on a golden-amber haze, cold, snowy biomes a crisp glacial blue, and humid or swampy biomes a lush, moody mist. Transitions between biomes are smoothed over about 30 seconds
 option.BIOME_ADAPTIVE_ATMOSPHERE_STRENGTH   = Biome Atmosphere Strength
@@ -595,7 +596,6 @@ value.GI_DEBUG.GI_DEBUG_EMITTER        = Direct Emitter Sample
 
 # Distance View 
 
-suffix.DISTANCE_VIEW_MAX_DISTANCE      = m
 
 
 # Box
