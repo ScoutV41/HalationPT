@@ -5,10 +5,8 @@
 #include "/include/utility/random.glsl"
 #include "voxel_dda.glsl"
 
-uniform usampler2D rtgi_emitter_index_sampler;
-
 uint load_emitter_word(int word) {
-    return texelFetch(rtgi_emitter_index_sampler, emitter_index_texel(word), 0).r;
+    return texelFetch(rtgi_emitter_marks_sampler, emitter_index_texel(word), 0).r;
 }
 
 bool has_voxel_emitters() {

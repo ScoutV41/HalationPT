@@ -28,9 +28,8 @@ const ivec3 workGroups = ivec3(64, 16, 64);
 const ivec3 workGroups = ivec3(32, 16, 32);
 #endif
 
-uniform usampler2D rtgi_emitter_marks_sampler;
 uniform usampler3D voxel_sampler;
-layout(r32ui) writeonly uniform uimage2D rtgi_emitter_index_img;
+layout(r32ui) uniform uimage2D rtgi_emitter_marks_img;
 shared uint membership[512];
 shared uint word_counts[16];
 
@@ -86,9 +85,9 @@ void main() {
     int lane = int(gl_LocalInvocationIndex);
     int leaf_index = emitter_flatten(leaf, emitter_leaf_size);
     int count_word = emitter_level_offset(0) + leaf_index;
-    if ((texelFetch(rtgi_emitter_marks_sampler, emitter_mark_texel(leaf), 0).r & 1u) == 0u) {
+    if ((imageLoad(rtgi_emitter_marks_img, emitter_mark_texel(leaf)).r & 1u) == 0u) {
         if (lane == 0) {
-            imageStore(rtgi_emitter_index_img, emitter_index_texel(count_word), uvec4(0u));
+            imageStore(rtgi_emitter_marks_img, emitter_index_texel(count_word), uvec4(0u));
         }
         return;
     }
@@ -116,7 +115,7 @@ void main() {
             mask |= membership[32 * lane + bit] << bit;
         }
         int word = leaf_index * emitter_mask_words + lane;
-        imageStore(rtgi_emitter_index_img, emitter_index_texel(word), uvec4(mask));
+        imageStore(rtgi_emitter_marks_img, emitter_index_texel(word), uvec4(mask));
         word_counts[lane] = uint(bitCount(mask));
     }
     barrier();
@@ -126,7 +125,7 @@ void main() {
         for (int word = 0; word < emitter_mask_words; ++word) {
             count += word_counts[word];
         }
-        imageStore(rtgi_emitter_index_img, emitter_index_texel(count_word), uvec4(count));
+        imageStore(rtgi_emitter_marks_img, emitter_index_texel(count_word), uvec4(count));
     }
 }
 
@@ -144,10 +143,7 @@ const ivec3 workGroups = ivec3(2, 1, 1);
 const ivec3 workGroups = ivec3(1, 1, 1);
 #endif
 
-layout(r32ui) uniform uimage2D rtgi_emitter_index_img;
-#if EMITTER_BUILD_LEVEL == 1 || EMITTER_BUILD_LEVEL == 2
 layout(r32ui) uniform uimage2D rtgi_emitter_marks_img;
-#endif
 
 void main() {
     const int level = EMITTER_BUILD_LEVEL;
@@ -167,7 +163,7 @@ void main() {
         ivec3 child = first + ivec3(i & 1, (i >> 1) & 1, i >> 2);
         if (all(lessThan(child, child_size))) {
             int word = child_offset + emitter_flatten(child, child_size);
-            count += imageLoad(rtgi_emitter_index_img, emitter_index_texel(word)).r;
+            count += imageLoad(rtgi_emitter_marks_img, emitter_index_texel(word)).r;
 #if EMITTER_BUILD_LEVEL == 1
             if ((imageLoad(rtgi_emitter_marks_img, emitter_mark_texel(child)).r & 0xFF00u) != 0u) {
                 all_empty = false;
@@ -184,7 +180,7 @@ void main() {
         }
     }
     int word = child_offset + emitter_level_count(level - 1) + index;
-    imageStore(rtgi_emitter_index_img, emitter_index_texel(word), uvec4(count));
+    imageStore(rtgi_emitter_marks_img, emitter_index_texel(word), uvec4(count));
 #if EMITTER_BUILD_LEVEL == 1
     // Stamp bit 16 on all 8 child 8x8x8 bricks when the entire 16x16x16 super-brick is empty.
     if (all_empty) {

@@ -15,6 +15,7 @@
 
 const ivec3 emitter_leaf_size = rt_voxel_size / 8;
 const int emitter_leaf_count = emitter_leaf_size.x * emitter_leaf_size.y * emitter_leaf_size.z;
+const int emitter_marks_height = (emitter_leaf_count + 511) / 512;
 const int emitter_mask_words = 16;
 
 int emitter_flatten(ivec3 coord, ivec3 size) {
@@ -31,7 +32,7 @@ ivec2 emitter_mark_texel(ivec3 leaf) {
 }
 
 ivec2 emitter_index_texel(int word) {
-    return ivec2(word & 1023, word >> 10);
+    return ivec2(word & 1023, (word >> 10) + emitter_marks_height);
 }
 
 ivec3 emitter_level_size(int level) {

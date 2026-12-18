@@ -2,9 +2,9 @@
 #define INCLUDE_LIGHTING_RT_VOXEL_DDA
 
 #include "/include/lighting/voxel/voxel_storage.glsl"
+uniform usampler2D rtgi_emitter_marks_sampler;
 #ifdef VOXEL_DDA_USE_OCCUPANCY
 #include "/include/lighting/voxel/emitter_index_layout.glsl"
-uniform usampler2D rtgi_emitter_marks_sampler;
 #endif
 
 const int voxel_hit_surface = 1;
