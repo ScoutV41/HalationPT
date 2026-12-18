@@ -317,7 +317,7 @@ void main() {
 
         // Apply common fog
         vec4 fog = common_fog(far, true);
-        fragment_color = mix(fog.rgb, fragment_color.rgb, fog.a);
+        fragment_color = fragment_color * fog.a + fog.rgb;
 
         // Apply purkinje shift
         fragment_color = purkinje_shift(fragment_color, vec2(0.0, 1.0));
