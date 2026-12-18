@@ -222,6 +222,7 @@ TaaHistory taa_history(TaaReceiver receiver, vec2 display_uv, ivec2 size, out ve
     }
 
     bool surface_confirmed = history.support >= 0.25;
+    float fallback_support = history.support;
     if (!surface_confirmed) {
         // Sub-pixel TAA jitter straddles geometric edges, silhouettes, and
         // thin foliage so the center guide alternates between foreground and
@@ -249,8 +250,11 @@ TaaHistory taa_history(TaaReceiver receiver, vec2 display_uv, ivec2 size, out ve
             }
         }
         if (surface_confirmed) {
-            matched_age = history.support > 0.0 ? (matched_age / history.support) : best_age;
-            history.support = 1.0;
+            matched_age = fallback_support > 0.0 ? (matched_age / fallback_support) : best_age;
+            if (fallback_support > 0.0) {
+                history.color /= fallback_support;
+            }
+            history.support = fallback_support > 0.0 ? 1.0 : 0.0;
         }
     } else {
         matched_age /= history.support;
@@ -268,6 +272,9 @@ TaaHistory taa_history(TaaReceiver receiver, vec2 display_uv, ivec2 size, out ve
             : textureLod(colortex5, previous_uv, 0.0).rgb;
         if (rtgi_finite(vec4(resampled, 0.0))) {
             history.color = max0(resampled);
+            if (fallback_support <= 0.0) {
+                history.support = 1.0;
+            }
         } else if (history.support <= 0.0) {
             history.support = 0.0;
             return history;
@@ -275,7 +282,7 @@ TaaHistory taa_history(TaaReceiver receiver, vec2 display_uv, ivec2 size, out ve
         history.age = matched_age;
     } else if (history.support > 0.0) {
         history.color /= history.support;
-        history.age = matched_age;
+        history.age = matched_age / history.support;
     }
     return history;
 }
