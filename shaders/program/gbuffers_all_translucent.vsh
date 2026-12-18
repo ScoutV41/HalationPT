@@ -214,6 +214,7 @@ void main() {
     // Fix issue where the normal of the bottom of the water surface is flipped
     if (dot(position_scene, tbn[2]) > 0.0) {
         tbn[2] = -tbn[2];
+        tbn[1] = -tbn[1];
     }
 #endif
 

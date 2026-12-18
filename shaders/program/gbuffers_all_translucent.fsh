@@ -372,7 +372,7 @@ void main() {
 
     // Get material and normal
 
-    Material material;
+    Material material = water_material;
     vec3 normal = tbn[2];
     vec3 normal_tangent = vec3(0.0, 0.0, 1.0);
 
