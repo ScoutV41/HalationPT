@@ -86,16 +86,16 @@ void update_rt_voxel_grid(
     vec2 tex_coord
 ) {
     // Remap 0u (default unassigned terrain like stone, dirt, deepslate) to
-    // the generic solid ID 111
+    // the dedicated generic solid ID 126
 #if !defined PROGRAM_GBUFFERS_WATER
     if (block_id == 0u) {
-        block_id = 111u;
+        block_id = 126u;
     }
 #endif
 
     // The packed voxel payload has a 7-bit block ID
     if (block_id > 127u) {
-        block_id = 111u;
+        block_id = 126u;
     }
 
     if (!should_voxelize(block_id)) {
