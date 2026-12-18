@@ -502,19 +502,21 @@ vec3 cas_filter(sampler2D sampler, ivec2 texel, const float sharpness) {
     return display_eotf(texelFetch(sampler, texel, 0).rgb);
 #endif
 
+    ivec2 max_texel = max(textureSize(sampler, 0) - 1, ivec2(0));
+
     // Fetch 3x3 neighborhood
     // a b c
     // d e f
     // g h i
-    vec3 a = texelFetch(sampler, texel + ivec2(-1, -1), 0).rgb;
-    vec3 b = texelFetch(sampler, texel + ivec2(0, -1), 0).rgb;
-    vec3 c = texelFetch(sampler, texel + ivec2(1, -1), 0).rgb;
-    vec3 d = texelFetch(sampler, texel + ivec2(-1, 0), 0).rgb;
+    vec3 a = texelFetch(sampler, clamp(texel + ivec2(-1, -1), ivec2(0), max_texel), 0).rgb;
+    vec3 b = texelFetch(sampler, clamp(texel + ivec2(0, -1), ivec2(0), max_texel), 0).rgb;
+    vec3 c = texelFetch(sampler, clamp(texel + ivec2(1, -1), ivec2(0), max_texel), 0).rgb;
+    vec3 d = texelFetch(sampler, clamp(texel + ivec2(-1, 0), ivec2(0), max_texel), 0).rgb;
     vec3 e = texelFetch(sampler, texel, 0).rgb;
-    vec3 f = texelFetch(sampler, texel + ivec2(1, 0), 0).rgb;
-    vec3 g = texelFetch(sampler, texel + ivec2(-1, 1), 0).rgb;
-    vec3 h = texelFetch(sampler, texel + ivec2(0, 1), 0).rgb;
-    vec3 i = texelFetch(sampler, texel + ivec2(1, 1), 0).rgb;
+    vec3 f = texelFetch(sampler, clamp(texel + ivec2(1, 0), ivec2(0), max_texel), 0).rgb;
+    vec3 g = texelFetch(sampler, clamp(texel + ivec2(-1, 1), ivec2(0), max_texel), 0).rgb;
+    vec3 h = texelFetch(sampler, clamp(texel + ivec2(0, 1), ivec2(0), max_texel), 0).rgb;
+    vec3 i = texelFetch(sampler, clamp(texel + ivec2(1, 1), ivec2(0), max_texel), 0).rgb;
 
     // Convert to sRGB before performing CAS
     a = display_eotf(a);
@@ -657,7 +659,7 @@ void main() {
     fragment_color = dither_8bit(fragment_color, bayer16(vec2(texel)));
 
 #if DEBUG_VIEW == DEBUG_VIEW_SAMPLER
-    if (clamp(texel, ivec2(0), ivec2(textureSize(DEBUG_SAMPLER, 0)) - 1) == texel) {
+    if (all(equal(clamp(texel, ivec2(0), ivec2(textureSize(DEBUG_SAMPLER, 0)) - 1), texel))) {
         fragment_color = texelFetch(DEBUG_SAMPLER, texel, 0).rgb;
         fragment_color = display_eotf(fragment_color);
     }
