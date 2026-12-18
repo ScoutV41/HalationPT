@@ -21,7 +21,11 @@
 
 layout(location = 0) out vec3 bloom_tile;
 
+#if BLOOM_TILE_INDEX == 1 || BLOOM_TILE_INDEX == 3 || BLOOM_TILE_INDEX == 5
+/* RENDERTARGETS: 13 */
+#else
 /* RENDERTARGETS: 0 */
+#endif
 
 in vec2 uv;
 
@@ -37,11 +41,16 @@ const vec2 src_tile_offset = vec2(0.0);
 uniform sampler2D colortex5;
 #define SRC_SAMPLER colortex5
 #else
-// Subsequent tiles read from colortex0
+// Subsequent tiles read the previous logical bloom buffer.
 const float src_tile_scale = bloom_tile_scale(BLOOM_TILE_INDEX - 1);
 const vec2 src_tile_offset = bloom_tile_offset(BLOOM_TILE_INDEX - 1);
+#if BLOOM_TILE_INDEX == 1 || BLOOM_TILE_INDEX == 3 || BLOOM_TILE_INDEX == 5
 uniform sampler2D colortex0;
 #define SRC_SAMPLER colortex0
+#else
+uniform sampler2D colortex13;
+#define SRC_SAMPLER colortex13
+#endif
 #endif
 
 void main() {

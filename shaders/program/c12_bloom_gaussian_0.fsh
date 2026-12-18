@@ -17,7 +17,7 @@
 
 layout(location = 0) out vec3 bloom_tiles;
 
-/* RENDERTARGETS: 0 */
+/* RENDERTARGETS: 13 */
 
 in vec2 uv;
 

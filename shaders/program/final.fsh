@@ -19,7 +19,39 @@ in vec2 uv;
 //   Uniforms
 // ------------
 
-uniform sampler2D colortex0; // Scene color
+// A=colortex0 and B=colortex13. Each enabled optional post pass toggles
+// the logical output buffer, so select the sampler with matching parity.
+#ifdef FSR1
+#ifdef MOTION_BLUR
+#ifdef FXAA
+#define SCENE_SAMPLER colortex13
+#else
+#define SCENE_SAMPLER colortex0
+#endif
+#else
+#ifdef FXAA
+#define SCENE_SAMPLER colortex0
+#else
+#define SCENE_SAMPLER colortex13
+#endif
+#endif
+#else
+#ifdef MOTION_BLUR
+#ifdef FXAA
+#define SCENE_SAMPLER colortex0
+#else
+#define SCENE_SAMPLER colortex13
+#endif
+#else
+#ifdef FXAA
+#define SCENE_SAMPLER colortex13
+#else
+#define SCENE_SAMPLER colortex0
+#endif
+#endif
+#endif
+
+uniform sampler2D SCENE_SAMPLER; // Scene color
 
 #if DEBUG_VIEW == DEBUG_VIEW_SAMPLER
 uniform sampler2D DEBUG_SAMPLER;
@@ -141,8 +173,8 @@ vec3 apply_chromatic_aberration(vec3 color) {
     vec2 offset = centered * dist_sq * 2.0 * view_pixel_size
         * CINEMATIC_CA_INTENSITY * 3.0 * boost;
 
-    vec3 sample_r = max0(texture(colortex0, uv + offset).rgb);
-    vec3 sample_b = max0(texture(colortex0, uv - offset).rgb);
+    vec3 sample_r = max0(texture(SCENE_SAMPLER, uv + offset).rgb);
+    vec3 sample_b = max0(texture(SCENE_SAMPLER, uv - offset).rgb);
 
     color.r = display_eotf(sample_r).r;
     color.b = display_eotf(sample_b).b;
@@ -248,12 +280,12 @@ vec3 apply_lens_raindrops(vec3 color) {
         float refract_scale = (0.4 + 0.6 * clamp(intensity, 0.0, 1.0)) * cell_size;
         vec2 through_uv = clamp(uv + refraction * refract_scale, vec2(0.0), vec2(1.0));
 
-        vec3 through = display_eotf(max0(texture(colortex0, through_uv).rgb));
+        vec3 through = display_eotf(max0(texture(SCENE_SAMPLER, through_uv).rgb));
 
         // Subtle chromatic dispersion inside the droplet
         vec2 split = refraction * refract_scale * 0.25;
-        through.r = display_eotf(max0(texture(colortex0, clamp(through_uv + split, vec2(0.0), vec2(1.0)))).rgb).r;
-        through.b = display_eotf(max0(texture(colortex0, clamp(through_uv - split, vec2(0.0), vec2(1.0)))).rgb).b;
+        through.r = display_eotf(max0(texture(SCENE_SAMPLER, clamp(through_uv + split, vec2(0.0), vec2(1.0)))).rgb).r;
+        through.b = display_eotf(max0(texture(SCENE_SAMPLER, clamp(through_uv - split, vec2(0.0), vec2(1.0)))).rgb).b;
 
         vec3 result = color * (1.0 - 0.15 * amount); // faint contact shadow
         result = mix(result, through, amount);
@@ -341,7 +373,7 @@ vec3 apply_environmental_lens_vignette(vec3 color) {
         if (rim > 0.0) {
             // Crystalline refraction inside the frost
             vec2 refract_offset = facets * rim * 0.012 * vec2(0.8, -0.6);
-            vec3 through = display_eotf(max0(texture(colortex0, clamp(uv + refract_offset, vec2(0.0), vec2(1.0))).rgb));
+            vec3 through = display_eotf(max0(texture(SCENE_SAMPLER, clamp(uv + refract_offset, vec2(0.0), vec2(1.0))).rgb));
 
             // Rare glints that blink as the frost slowly shifts
             vec2 cell = floor(centered * 18.0 + drift * 6.0);
@@ -372,7 +404,7 @@ vec3 apply_environmental_lens_vignette(vec3 color) {
 
         // Water pressing against the lens bends the image near the edges
         vec2 refract_uv = clamp(uv + wobble * (edge_v * edge_v) * 0.05 * strength, vec2(0.0), vec2(1.0));
-        vec3 through = display_eotf(max0(texture(colortex0, refract_uv).rgb));
+        vec3 through = display_eotf(max0(texture(SCENE_SAMPLER, refract_uv).rgb));
         color = mix(color, through, edge_v * 0.85);
 
         // Faint darkening with a cool tint right at the very edge
@@ -623,17 +655,17 @@ void main() {
     // The sway resamples the scene at fractional positions, which the
     // texel-exact FSR1/CAS fetches cannot do, so the swayed base fetch uses
     // the bicubic path instead
-    fragment_color = catmull_rom_filter_fast_rgb(colortex0, handheld_camera_sway_uv(uv), 0.6);
+    fragment_color = catmull_rom_filter_fast_rgb(SCENE_SAMPLER, handheld_camera_sway_uv(uv), 0.6);
     fragment_color = display_eotf(fragment_color);
 #else
 #ifdef FSR1
-    fragment_color = fsr1_rcas(colortex0, texel, FSR1_RCAS_SHARPNESS);
+    fragment_color = fsr1_rcas(SCENE_SAMPLER, texel, FSR1_RCAS_SHARPNESS);
 #else
     if (abs(MC_RENDER_QUALITY - 1.0) < 0.01) {
         fragment_color
-            = cas_filter(colortex0, texel, CAS_INTENSITY * 2.0 - 1.0);
+            = cas_filter(SCENE_SAMPLER, texel, CAS_INTENSITY * 2.0 - 1.0);
     } else {
-        fragment_color = catmull_rom_filter_fast_rgb(colortex0, uv, 0.6);
+        fragment_color = catmull_rom_filter_fast_rgb(SCENE_SAMPLER, uv, 0.6);
         fragment_color = display_eotf(fragment_color);
     }
 #endif

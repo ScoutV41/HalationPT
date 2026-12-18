@@ -21,7 +21,7 @@ layout(location = 0) out vec3 bloom_tiles;
 
 in vec2 uv;
 
-uniform sampler2D colortex0;
+uniform sampler2D colortex13;
 
 uniform vec2 view_res;
 
@@ -60,7 +60,7 @@ void main() {
 
         // Clamp to closest tile
         bloom_tiles = texelFetch(
-                          colortex0,
+                          colortex13,
                           clamp(texel, closest_bounds_min, closest_bounds_max),
                           0
         )
@@ -78,7 +78,7 @@ void main() {
         ivec2 pos = texel + ivec2(0, i);
         float weight = binomial_weights_9[abs(i)]
             * float(clamp(pos.y, bounds_min.y + 2, bounds_max.y - 2) == pos.y);
-        bloom_tiles += texelFetch(colortex0, pos, 0).rgb * weight;
+        bloom_tiles += texelFetch(colortex13, pos, 0).rgb * weight;
         weight_sum += weight;
     }
 

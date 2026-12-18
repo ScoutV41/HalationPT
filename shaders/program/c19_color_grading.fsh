@@ -25,7 +25,7 @@ flat in mat3 white_balance_matrix;
 //   Uniforms
 // ------------
 
-uniform sampler2D colortex0; // bloom tiles
+uniform sampler2D colortex13; // bloom tiles
 uniform sampler2D colortex3; // fog transmittance
 uniform sampler2D colortex5; // scene color
 
@@ -53,7 +53,7 @@ vec3 get_bloom() {
     vec2 pad_amount = 6.0 * view_pixel_size;
     vec2 uv_src = clamp(uv, pad_amount, 1.0 - pad_amount) * 0.5;
 
-    return BLOOM_UPSAMPLING_FILTER(colortex0, uv_src).rgb;
+    return BLOOM_UPSAMPLING_FILTER(colortex13, uv_src).rgb;
 }
 
 #ifdef CINEMATIC_ANAMORPHIC

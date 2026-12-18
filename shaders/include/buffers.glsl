@@ -2,7 +2,7 @@
 //
 // Keep all color attachments within 0..15 for Iris 1.8 compatibility.
 
-const int colortex0Format  = R11F_G11F_B10F; // full res    | vanilla sun and moon (skytextured -> d4), scene color (d4 -> temporal), bloom tiles (c5 -> c14), final color (c14 -> final)
+const int colortex0Format  = R11F_G11F_B10F; // full res    | vanilla sun and moon (skytextured -> d4), scene color (d4 -> temporal), A bloom/post scratch (c5 -> final), final color
 const int colortex1Format  = RGBA16;         // full res    | gbuffer data 0, LoD water data (translucent -> c1), TAAU min color (c3 -> c4)
 const int colortex2Format  = RGBA16;         // full res    | gbuffer data 1 (solid -> d4), optical filter (translucent -> c1), TAAU max color (c3 -> c4)
 const int colortex3Format  = RGBA8;          // full res    | OF damage overlay/enchantment glint (solid -> d4), refraction data (translucent -> c1), bloomy fog amount (c1 -> c14)
@@ -15,7 +15,7 @@ const int colortex9Format  = RGBA16F;        // clouds res  | low-res clouds (d1
 const int colortex10Format = RG16F;          // clouds res  | low-res clouds apparent distance and indirect scattering (d1 -> d2)
 const int colortex11Format = RGBA16F;        // full res    | clouds history (always)
 const int colortex12Format = RGB16F;         // full res    | clouds pixel age, apparent distance, indirect scattering (always)
-const int colortex13Format = RGBA16F;        // full res    | rendered translucent layer (translucent -> c1)
+const int colortex13Format = RGBA16F;        // full res    | rendered translucent layer (translucent -> c1), B bloom/post scratch (c5 -> final)
 const int colortex14Format = RG16F;          // half res    | reversed depth for clouds and contact AO age (d3 history)
 const int colortex15Format = RG32F;          // full res    | R: combined LoD depth (d3 -> d4), G: previous colortex5 alpha (d3 -> c4 age/exposure)
 

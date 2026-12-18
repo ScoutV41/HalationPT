@@ -26,7 +26,7 @@ const vec2 tile_offset = bloom_tile_offset(BLOOM_TILE_INDEX);
 void main() {
 #if BLOOM_TILE_INDEX == 4
     // Cover x in [0.5, 1.0] so composite14 can upsample Tile 4 while copying
-    // vertically-blurred Tiles 1 and 3 into the alternate colortex0 buffer
+    // vertically-blurred Tiles 1 and 3 into the B bloom buffer (colortex13)
     // that composite15 and composite17 read (preventing stale H-only blur).
     vec2 vertex_pos = vec2(gl_Vertex.x * 0.5 + 0.5, gl_Vertex.y);
     uv = vertex_pos;
