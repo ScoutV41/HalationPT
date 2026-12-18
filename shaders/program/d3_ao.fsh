@@ -2,8 +2,9 @@
 
 layout(location = 0) out vec4 ambient; // AO and point-loaded receiver guide
 layout(location = 1) out vec2 ambient_history_data; // cloud occluder depth, AO age
+layout(location = 2) out vec2 lod_depth_and_age;
 
-/* RENDERTARGETS: 6,14 */
+/* RENDERTARGETS: 6,14,15 */
 
 // ------------
 //   Uniforms
@@ -12,6 +13,7 @@ layout(location = 1) out vec2 ambient_history_data; // cloud occluder depth, AO 
 uniform sampler2D noisetex;
 
 uniform sampler2D colortex1; // gbuffer 0
+uniform sampler2D colortex5; // previous resolved color and age/exposure
 uniform sampler2D colortex6; // ambient lighting data
 uniform sampler2D colortex14; // ambient lighting history data
 uniform usampler2D rtgi_frame_state_sampler;
@@ -100,11 +102,32 @@ vec2 gather_ao_history(RtgiGrid grid, vec3 scene_pos, vec3 world_normal) {
     return sum;
 }
 
+float combined_depth_at(ivec2 pixel) {
+    RtgiOpaqueDepth surface = rtgi_opaque_depth(pixel);
+    if (surface.kind == rtgi_sky) {
+        return 1.0;
+    }
+    if (surface.kind == rtgi_hand) {
+        return 0.0;
+    }
+
+    ivec2 full_size = textureSize(depthtex1, 0);
+    vec2 jitter = rtgi_raster_jitter(taa_offset, full_size);
+    vec3 view_pos = rtgi_opaque_view_pos(
+        surface, vec2(pixel) + 0.5, full_size, jitter
+    );
+    vec4 clip = combined_projection_matrix * vec4(view_pos, 1.0);
+    return clip.z / clip.w * 0.5 + 0.5;
+}
+
 void main() {
     ambient = vec4(1.0, 0.0, 0.0, 0.0);
     ambient_history_data = vec2(0.0);
 
     ivec2 texel = ivec2(gl_FragCoord.xy);
+    float combined_depth = combined_depth_at(texel);
+    lod_depth_and_age = vec2(combined_depth, texelFetch(colortex5, texel, 0).a);
+
     RtgiGrid grid = rt_ao_grid(textureSize(depthtex1, 0), textureSize(colortex6, 0));
     if (!rtgi_in_bounds(texel, grid.gi_active)) {
         return;
@@ -115,7 +138,7 @@ void main() {
     // D2 always reads reversed window depth in R as a cloud occluder hint,
     // even when contact AO itself is disabled.
     ambient_history_data.x = surface.kind == rtgi_hand ? 1.0
-        : 1.0 - texelFetch(combined_depth_tex, pixel, 0).x;
+        : 1.0 - combined_depth_at(pixel);
     if (RT_AO_STRENGTH <= 0.0 || surface.kind != rtgi_world) {
         return;
     }

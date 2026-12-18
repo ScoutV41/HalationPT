@@ -7,7 +7,7 @@ const int colortex1Format  = RGBA16;         // full res    | gbuffer data 0, Lo
 const int colortex2Format  = RGBA16;         // full res    | gbuffer data 1 (solid -> d4), optical filter (translucent -> c1), TAAU max color (c3 -> c4)
 const int colortex3Format  = RGBA8;          // full res    | OF damage overlay/enchantment glint (solid -> d4), refraction data (translucent -> c1), bloomy fog amount (c1 -> c14)
 const int colortex4Format  = RGBA16F;        // 192x108     | sky map + light colors/sky SH (d0 -> c1)
-const int colortex5Format  = RGBA16F;        // full res    | scene history (always)
+const int colortex5Format  = RGBA16F;        // full res    | c4 resolved RGB + age; corner alpha stores exposure
 const int colortex6Format  = RGBA16;         // half res    | contact AO and receiver guide (d3 -> d4), fog transmittance (c0 -> c1 +flip)
 const int colortex7Format  = RGB16F;         // quarter res | fog scattering (always)
 const int colortex8Format  = RGBA16;         // 512x512     | solar transmission, blocker height, coverage, growth
@@ -17,7 +17,7 @@ const int colortex11Format = RGBA16F;        // full res    | clouds history (al
 const int colortex12Format = RGB16F;         // full res    | clouds pixel age, apparent distance, indirect scattering (always)
 const int colortex13Format = RGBA16F;        // full res    | rendered translucent layer (translucent -> c1)
 const int colortex14Format = RG16F;          // half res    | reversed depth for clouds and contact AO age (d3 history)
-const int colortex15Format = RG32F;          // full res    | R: LoD combined depth (d2 -> c4), G: resolved TAA depth and class (c4 history)
+const int colortex15Format = RG32F;          // full res    | R: combined LoD depth (d3 -> d4), G: previous colortex5 alpha (d3 -> c4 age/exposure)
 
 const bool colortex0Clear  = true;
 const bool colortex1Clear  = false;

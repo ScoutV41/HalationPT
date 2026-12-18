@@ -17,11 +17,7 @@ layout(location = 1) out vec3 clouds_data;
 
 /* RENDERTARGETS: 11,12 */
 
-#ifdef LOD_MOD_ACTIVE
-layout(location = 2) out vec2 depth_and_history;
-
-/* RENDERTARGETS: 11,12,15 */
-#endif
+/* RENDERTARGETS: 11,12 */
 
 in vec2 uv;
 
@@ -229,18 +225,12 @@ void sample_cloud_neighborhood(
 
 void main() {
     ivec2 dst_texel = ivec2(gl_FragCoord.xy);
-#ifdef LOD_MOD_ACTIVE
-    depth_and_history = vec2(1.0, 0.0);
-#ifdef TAA
-    // Carry the previous resolved TAA guide through the combined-depth write.
-    // This copy covers the full display, including outside the TAAU raster.
-    depth_and_history.g = texelFetch(colortex15, dst_texel, 0).g;
+#if defined LOD_MOD_ACTIVE && defined TAA
     if (any(greaterThanEqual(uv, vec2(1.0)))) {
         clouds_history = vec4(0.0);
         clouds_data = vec3(0.0);
         return;
     }
-#endif
 #endif
 
     const int checkerboard_area
@@ -275,18 +265,6 @@ void main() {
     // -----------------------------------------
     //   combined depth buffer for LoD terrain
     // -----------------------------------------
-
-#ifdef LOD_MOD_ACTIVE
-    if (is_sky) {
-        depth_and_history.r = 1.0;
-    } else if (is_hand) {
-        // Preserve the hand marker for combined-depth consumers.
-        depth_and_history.r = 0.0;
-    } else {
-        vec4 clip = combined_projection_matrix * vec4(view_pos, 1.0);
-        depth_and_history.r = clip.z / clip.w * 0.5 + 0.5;
-    }
-#endif
 
     // --------------------
     //   clouds upscaling

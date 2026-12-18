@@ -1,6 +1,8 @@
 #ifndef INCLUDE_POST_PROCESSING_SCENE_HISTORY
 #define INCLUDE_POST_PROCESSING_SCENE_HISTORY
 
+uniform int frameCounter;
+
 const uint taa_invalid = 0u;
 const uint taa_sky = 1u;
 const uint taa_opaque = 2u;
@@ -21,10 +23,56 @@ struct TaaHistory {
     float support;
 };
 
+bool taa_write_even() {
+    return (frameCounter & 1) == 0;
+}
+
+bool taa_previous_even() {
+    return !taa_write_even();
+}
+
+bool taa_initial_frame() {
+    return frameCounter <= 1;
+}
+
+vec4 taa_load_bank(ivec2 tap) {
+    if (taa_previous_even()) {
+        return texelFetch(taa_even_sampler, tap, 0);
+    }
+    return texelFetch(taa_odd_sampler, tap, 0);
+}
+
+uint taa_load_guide(ivec2 tap) {
+    return floatBitsToUint(taa_load_bank(tap).a);
+}
+
+vec4 taa_load_history(ivec2 tap) {
+    vec4 bank = taa_load_bank(tap);
+    float age = texelFetch(colortex15, tap, 0).g;
+    if (tap == ivec2(0)) {
+        age = 1.0;
+    }
+    return vec4(bank.rgb, age);
+}
+
+vec3 taa_filter_history(vec2 uv) {
+    if (taa_previous_even()) {
+        return catmull_rom_filter_fast_rgb(taa_even_sampler, uv, 0.5);
+    }
+    return catmull_rom_filter_fast_rgb(taa_odd_sampler, uv, 0.5);
+}
+
+vec3 taa_sample_history(vec2 uv) {
+    if (taa_previous_even()) {
+        return textureLod(taa_even_sampler, uv, 0.0).rgb;
+    }
+    return textureLod(taa_odd_sampler, uv, 0.0).rgb;
+}
+
 bool taa_has_plane(uint kind) { return kind == taa_opaque || kind == taa_lod; }
 
 float taa_pack_depth(TaaReceiver receiver) {
-    // colortex15.g (32-bit float): low three mantissa bits encode the class.
+    // Custom TAA bank alpha (32-bit float): low three mantissa bits encode the class.
     // Zero marks missing history. Sky has a class but no finite surface depth.
     if (receiver.kind == taa_invalid) {
         return 0.0;
@@ -136,7 +184,7 @@ bool taa_guide_matches(
 TaaHistory taa_history(TaaReceiver receiver, vec2 display_uv, ivec2 size, out vec2 previous_uv) {
     TaaHistory history = TaaHistory(vec3(0.0), 0.0, 0.0);
     previous_uv = vec2(0.0);
-    if (receiver.kind == taa_invalid) {
+    if (taa_initial_frame() || receiver.kind == taa_invalid) {
         return history;
     }
 
@@ -157,11 +205,11 @@ TaaHistory taa_history(TaaReceiver receiver, vec2 display_uv, ivec2 size, out ve
     if (sky && gbufferModelView == gbufferPreviousModelView
         && gbufferProjection == gbufferPreviousProjection) {
         ivec2 pixel = ivec2(gl_FragCoord.xy);
-        uint guide = floatBitsToUint(texelFetch(colortex15, pixel, 0).g);
-        vec4 prev = texelFetch(colortex5, pixel, 0);
+        uint guide = taa_load_guide(pixel);
+        vec4 prev = taa_load_history(pixel);
         if ((guide & 7u) == taa_sky && rtgi_finite(prev) && prev.a >= 1.0) {
             previous_uv = display_uv;
-            return TaaHistory(max0(prev.rgb), pixel == ivec2(0) ? 1.0 : prev.a, 1.0);
+            return TaaHistory(max0(prev.rgb), prev.a, 1.0);
         }
     }
 #endif
@@ -202,16 +250,13 @@ TaaHistory taa_history(TaaReceiver receiver, vec2 display_uv, ivec2 size, out ve
             if (weight <= 0.0 || !rtgi_in_bounds(tap, size)) {
                 continue;
             }
-            uint guide = floatBitsToUint(texelFetch(colortex15, tap, 0).g);
+            uint guide = taa_load_guide(tap);
             if (!taa_guide_matches(guide, receiver, sky, has_plane, tap, size,
                                    projection, previous_view, previous_normal,
                                    depth, tolerance)) {
                 continue;
             }
-            vec4 sample_value = texelFetch(colortex5, tap, 0);
-            if (tap == ivec2(0)) {
-                sample_value.a = 1.0; // The corner alpha carries exposure.
-            }
+            vec4 sample_value = taa_load_history(tap);
             if (!rtgi_finite(sample_value) || sample_value.a < 1.0) {
                 continue;
             }
@@ -236,12 +281,12 @@ TaaHistory taa_history(TaaReceiver receiver, vec2 display_uv, ivec2 size, out ve
                 if (!rtgi_in_bounds(nb, size)) {
                     continue;
                 }
-                uint nb_guide = floatBitsToUint(texelFetch(colortex15, nb, 0).g);
+                uint nb_guide = taa_load_guide(nb);
                 if (taa_guide_matches(nb_guide, receiver, sky, has_plane, nb,
                                       size, projection, previous_view,
                                       previous_normal, depth, tolerance)) {
-                    vec4 nb_val = texelFetch(colortex5, nb, 0);
-                    float nb_age = nb == ivec2(0) ? 1.0 : nb_val.a;
+                    vec4 nb_val = taa_load_history(nb);
+                    float nb_age = nb_val.a;
                     if (rtgi_finite(nb_val) && nb_age >= 1.0) {
                         surface_confirmed = true;
                         best_age = max(best_age, nb_age);
@@ -268,8 +313,8 @@ TaaHistory taa_history(TaaReceiver receiver, vec2 display_uv, ivec2 size, out ve
         bool interior = all(greaterThan(previous_pixel, vec2(1.0)))
             && all(lessThan(previous_pixel, vec2(size - 2)));
         vec3 resampled = interior
-            ? catmull_rom_filter_fast_rgb(colortex5, previous_uv, 0.5)
-            : textureLod(colortex5, previous_uv, 0.0).rgb;
+            ? taa_filter_history(previous_uv)
+            : taa_sample_history(previous_uv);
         if (rtgi_finite(vec4(resampled, 0.0))) {
             history.color = max0(resampled);
             if (fallback_support <= 0.0) {

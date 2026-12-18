@@ -21,7 +21,8 @@ flat out float histogram_selected_bin;
 #endif
 
 uniform sampler2D colortex0; // Scene color
-uniform sampler2D colortex5; // Scene history
+uniform sampler2D colortex15; // G: previous colortex5 alpha
+uniform int frameCounter;
 
 uniform float frameTime;
 uniform float screenBrightness;
@@ -142,7 +143,10 @@ void main() {
 #if AUTO_EXPOSURE == AUTO_EXPOSURE_OFF
     exposure = get_exposure_from_ev_100(manual_exposure_value);
 #else
-    float previous_exposure = texelFetch(colortex5, ivec2(0), 0).a;
+    float previous_exposure = -1.0;
+    if (frameCounter > 1) {
+        previous_exposure = texelFetch(colortex15, ivec2(0), 0).g;
+    }
 
 #if AUTO_EXPOSURE == AUTO_EXPOSURE_SIMPLE
     float lod = ceil(log2(max_of(view_res)));
