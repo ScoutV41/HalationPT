@@ -29,11 +29,7 @@ in vec3 position_view;
 in vec3 position_scene;
 in vec4 tint;
 
-#if defined COLORWHEEL
-vec2 light_levels;
-#else
 in vec2 light_levels;
-#endif
 
 flat in uint material_mask;
 flat in mat3 tbn;
