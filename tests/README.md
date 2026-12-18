@@ -15,4 +15,18 @@ Utilities for measuring live GPU power draw, clocks, VRAM growth across shader r
   python tests/record_bottleneck_run.py step1 path/to/diagnostics.json --telemetry=telemetry.json --out-dir=out
   ```
 
-For full automated multi-pose MCP ablation sweeps, see [`tools/viewfinder_benchmark.py`](../tools/viewfinder_benchmark.py).
+## Offline shader validation
+
+Run the include and preprocessor-structure validator from the repository root:
+
+```sh
+python scripts/validate_shaders.py
+```
+
+To also run `glslangValidator` on shader entry points, install `glslang-tools` (or set `GLSLANG_VALIDATOR`) and run:
+
+```sh
+python scripts/validate_shaders.py --compile
+```
+
+Compiler mode is informational: Iris injects runtime uniforms and macros, so an Iris smoke test is still required. The GitHub Actions workflow runs the include/preprocessor check and records the compiler baseline without blocking on Iris-specific differences.
