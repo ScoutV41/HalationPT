@@ -7,8 +7,8 @@
 
 // World-space face-oriented spatial hash radiance cache (SHaRC-style) stored in
 // Iris SSBO bufferObject.1 (65536 slots x 32 B = 2.00 MiB, 0 custom images).
-// Each slot stores incoming diffuse GI (D_block + D_indirect, excluding sharp
-// direct sunlight) per (world_block_xyz, axis_face_0_5) so opposite faces of a
+// Each slot stores outgoing radiance (direct + indirect) per
+// (world_block_xyz, axis_face_0_5) so opposite faces of a
 // 1-block wall never share entries or leak light.
 const uint world_cache_size = 65536u;
 const uint world_cache_mask = world_cache_size - 1u;

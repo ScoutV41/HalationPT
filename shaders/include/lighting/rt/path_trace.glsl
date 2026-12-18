@@ -303,12 +303,11 @@ PathTraceSample evaluate_path_trace(
         }
         if (b == max_bounces - 1) {
 #ifdef RTGI_WORLD_CACHE
-            // Query face-oriented world-space residual radiance cache (D_block +
-            // D_indirect, excluding sun) for multi-bounce GI without double-counting.
+            // Query face-oriented world-space outgoing radiance cache for
+            // multi-bounce GI without applying the surface albedo twice.
             vec3 cached_d_gi;
             if (world_cache_query(world_cache_cell_from_voxel(hit.cell), hit.normal, cached_d_gi)) {
-                vec3 safe_albedo = min(material.albedo, vec3(0.88));
-                result.indirect_radiance += safe_albedo * cached_d_gi * throughput;
+                result.indirect_radiance += cached_d_gi * throughput;
             }
 #endif
             break;
