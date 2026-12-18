@@ -73,8 +73,11 @@ mat2x3 raymarch_end_fog(
     float ray_length;
     length_normalize(world_dir, world_dir, ray_length);
 
-    float distance_to_lower_plane = (volume_bottom - eyeAltitude) / world_dir.y;
-    float distance_to_upper_plane = (volume_top - eyeAltitude) / world_dir.y;
+    float safe_vy = abs(world_dir.y) > 1e-6
+        ? world_dir.y
+        : (world_dir.y < 0.0 ? -1e-6 : 1e-6);
+    float distance_to_lower_plane = (volume_bottom - eyeAltitude) / safe_vy;
+    float distance_to_upper_plane = (volume_top - eyeAltitude) / safe_vy;
     float distance_to_volume_start, distance_to_volume_end;
 
     if (eyeAltitude < volume_bottom) {
@@ -95,7 +98,8 @@ mat2x3 raymarch_end_fog(
             = world_dir.y < 0.0 ? distance_to_upper_plane : -1.0;
     }
 
-    if (distance_to_volume_end < 0.0) {
+    distance_to_volume_start = max0(distance_to_volume_start);
+    if (distance_to_volume_end <= distance_to_volume_start) {
         return mat2x3(vec3(0.0), vec3(1.0));
     }
 
