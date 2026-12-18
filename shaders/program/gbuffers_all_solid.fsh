@@ -404,6 +404,7 @@ void main() {
     gbuffer_data_0.w
         = pack_unorm_2x8(dither_8bit(adjusted_light_levels, dither));
 
+    gbuffer_data_1 = vec4(0.0);
 #ifdef NORMAL_MAPPING
     gbuffer_data_1.xy = encode_unit_vector(detailed_normal);
 #endif
