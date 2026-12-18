@@ -80,7 +80,7 @@ vec3 sss_approx(
     // Blur-based SSS
     float front_lit = clamp01(shadow * smoothstep(0.0, 0.35, NoL));
     float sss = 0.06 * sss_scale * pi * mix(1.0, 0.25, front_lit);
-    vec3 sheen = 0.8 * rcp(albedo + eps) * henyey_greenstein_phase(-LoV, 0.5)
+    vec3 sheen = 0.8 * rcp(max(albedo, vec3(0.12))) * henyey_greenstein_phase(-LoV, 0.5)
         * linear_step(-0.8, -0.2, -LoV) * shadow;
 
     return sss + sheen * sheen_amount;
@@ -346,7 +346,7 @@ vec3 get_diffuse_lighting(
 #else
     // Simple shading for passes without shadow-map sampling (e.g. Voxy LODs)
     vec3 sss = 0.08 * sss_scale * pi
-        + 0.5 * material.sheen_amount * rcp(material.albedo + eps)
+        + 0.5 * material.sheen_amount * rcp(max(material.albedo, vec3(0.12)))
             * henyey_greenstein_phase(-LoV, 0.5)
             * linear_step(-0.8, -0.2, -LoV);
 
