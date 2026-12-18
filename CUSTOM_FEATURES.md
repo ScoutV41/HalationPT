@@ -203,8 +203,6 @@ Every custom control, exactly where it lives:
 
 ### Recommended settings — 1440p, RX 9070 XT + Ryzen 7 7800X3D
 
-Your GPU comfortably handles this path tracer at 1440p; the CPU side is a non-issue on the 7800X3D.
-
 **Core (start here):**
 - Profile: **High** (RTGI half-res, ReSTIR DI, world-space cache, 2048² shadows @ 10 chunks, PT 2 bounces). Step up to **Ultra** if you want ReSTIR GI and 160 m shadows and are still above your target fps; drop to **Medium** only in massive survival bases with `Entity Shadows` off.
 - `PT Light Distance`: **8 Chunks (128 m)** stays affordable at High; **4–6 Chunks** if you chase 120+ fps.

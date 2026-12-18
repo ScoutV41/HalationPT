@@ -43,13 +43,13 @@ screen.water_waves                     = Water Waves
 screen.water_fog_coeff                 = Water Fog Coefficients
 
 
-option.INFO                            = Photon PT
-option.INFO.comment                    = Voxel path-traced fork of Photon Shaders by @Ultra119.\nBased on Photon Shaders by SixthSurge.
-value.INFO.0                           = §eby @Ultra119
-value.INFO.1                           = §aby @Ultra119
-value.INFO.2                           = §bby @Ultra119
-value.INFO.3                           = §dby @Ultra119
-value.INFO.4                           = §cby @Ultra119
+option.INFO                            = Halation PT
+option.INFO.comment                    = Voxel path-traced shader by @ScoutV41.\nBased on Photon Shaders by SixthSurge; forked from Photon PT by Ultra119.
+value.INFO.0                           = §eby @ScoutV41
+value.INFO.1                           = §aby @ScoutV41
+value.INFO.2                           = §bby @ScoutV41
+value.INFO.3                           = §dby @ScoutV41
+value.INFO.4                           = §cby @ScoutV41
 
 # World settings
 
