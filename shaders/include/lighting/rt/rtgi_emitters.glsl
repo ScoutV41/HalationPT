@@ -387,9 +387,6 @@ EmitterSelection select_voxel_emitter_sampled(
 // without pulling sampling loops or weights[8] into query-only shaders.
 float query_voxel_emitter_pmf(vec3 origin, vec3 normal, ivec3 target, float max_distance) {
     float g_pmf = query_voxel_emitter_global(origin, normal, target, max_distance);
-    if (g_pmf <= 0.0) {
-        return 0.0;
-    }
     EmitterLocalCache lcache = build_emitter_local_cache(origin, normal, max_distance);
     float p_local = emitter_local_cell_pmf(target, lcache, origin, normal, max_distance);
     return (1.0 - lcache.alpha) * g_pmf + lcache.alpha * p_local;
