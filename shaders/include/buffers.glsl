@@ -1,7 +1,6 @@
-/*
-(included by final.fsh)
-
-Keep all color attachments within 0..15 for Iris 1.8 compatibility.
+// (included by final.fsh)
+//
+// Keep all color attachments within 0..15 for Iris 1.8 compatibility.
 
 const int colortex0Format  = R11F_G11F_B10F; // full res    | vanilla sun and moon (skytextured -> d4), scene color (d4 -> temporal), bloom tiles (c5 -> c14), final color (c14 -> final)
 const int colortex1Format  = RGBA16;         // full res    | gbuffer data 0, LoD water data (translucent -> c1), TAAU min color (c3 -> c4)
@@ -41,5 +40,3 @@ const vec4 colortex0ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 const vec4 colortex3ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 const vec4 colortex13ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 const vec4 shadowcolor0ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
-
-*/
