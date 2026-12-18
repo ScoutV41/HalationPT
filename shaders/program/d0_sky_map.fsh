@@ -46,7 +46,7 @@ uniform sampler3D colortex6; // 3D cloud shape (Perlin-Worley + 3 Worley octaves
 #define SAMPLER_CLOUD_SHAPE colortex6
 uniform sampler3D colortex7; // 3D cloud detail (3D curl + fine Worley)
 #define SAMPLER_CLOUD_DETAIL colortex7
-uniform sampler2D colortex4; // previous frame sky map for hemisphere average
+uniform sampler2D sky_map_history_sampler; // previous frame sky map for hemisphere average
 
 #if defined WORLD_OVERWORLD && defined GALAXY
 uniform sampler2D colortex13;
@@ -180,9 +180,9 @@ void main() {
         switch (texel.y) {
 #if defined WORLD_OVERWORLD
             case sky_clock_row: {
-                vec3 last = texelFetch(colortex4, texel, 0).xyz;
-                vec3 weather = texelFetch(colortex4, texel + ivec2(0, 1), 0).xyz;
-                vec3 deck = texelFetch(colortex4, texel + ivec2(0, 2), 0).xyz;
+                vec3 last = texelFetch(sky_map_history_sampler, texel, 0).xyz;
+                vec3 weather = texelFetch(sky_map_history_sampler, texel + ivec2(0, 1), 0).xyz;
+                vec3 deck = texelFetch(sky_map_history_sampler, texel + ivec2(0, 2), 0).xyz;
                 bool still = last.xy == cloud_clock() && weather == cloud_weather()
                     && deck == cloud_deck_state()
                     && camera_delta() == vec3(0.0)
@@ -230,7 +230,7 @@ void main() {
                     float r = sqrt(max0(1.0 - u));
                     float phi = float(i) * golden_angle;
                     vec3 dir = vec3(r * cos(phi), y, r * sin(phi));
-                    vec3 s = textureLod(colortex4, project_sky(dir), 0.0).rgb;
+                    vec3 s = textureLod(sky_map_history_sampler, project_sky(dir), 0.0).rgb;
                     sum += (!any(isnan(s)) && !any(isinf(s))) ? max0(s) : vec3(0.0);
                 }
                 vec3 avg = sum / float(samples);
