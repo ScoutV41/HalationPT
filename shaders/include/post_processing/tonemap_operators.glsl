@@ -109,7 +109,7 @@ vec3 tonemap_ozius(vec3 rgb) {
     vec3 cr = mix(vec3(dot(rgb, luminance_weights_ap1)), rgb, 0.5) + 1.0;
 
     rgb = pow(rgb / (1.0 + rgb), a);
-    return pow(rgb * rgb * (-2.0 * rgb + 3.0), cr / b);
+    return pow(max(rgb * rgb * (-2.0 * rgb + 3.0), vec3(0.0)), cr / b);
 }
 
 vec3 tonemap_reinhard(vec3 rgb) { return rgb / (rgb + 1.0); }
