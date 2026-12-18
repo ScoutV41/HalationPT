@@ -10,7 +10,10 @@
 #include "/include/utility/random.glsl"
 #include "/include/utility/sampling.glsl"
 
+#ifndef DAY_FACTOR_DECLARED
+#define DAY_FACTOR_DECLARED
 uniform float day_factor;
+#endif
 
 // ----
 

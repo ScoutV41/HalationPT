@@ -4,7 +4,10 @@
 #include "/include/utility/fast_math.glsl"
 #include "/include/utility/random.glsl"
 
+#ifndef DAY_FACTOR_DECLARED
+#define DAY_FACTOR_DECLARED
 uniform float day_factor;
+#endif
 
 struct Weather {
     float temperature; // [0, 1]

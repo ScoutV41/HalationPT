@@ -705,8 +705,10 @@ Material material_from(
                 if (material_mask < 52u) { // 48-52
                     if (material_mask < 50u) { // 48-50
                         if (material_mask == 48u) { // 48
+#ifdef HARDCODED_EMISSION
                             material.emission = 0.5 * material.albedo
                                 * linear_step(0.5, 0.6, hsl.z);
+#endif
                         } else { // 49
 #ifdef HARDCODED_EMISSION
                             // Nether mushrooms
