@@ -101,7 +101,8 @@ bool shadow_material_has_sss(uint material_mask, vec4 gbuffer_data_1, bool is_lo
 
 vec3 shadow_reconstruct_view(ivec2 tap, ivec2 full_size, vec2 jitter, mat4 proj_inv, float linear_z) {
     vec2 screen_xy = (vec2(tap) + 0.5) / vec2(full_size);
-    vec2 ndc_xy = screen_xy * 2.0 - 1.0 - jitter;
+    // jitter is a pixel-space offset (rtgi_raster_jitter); convert to NDC
+    vec2 ndc_xy = 2.0 * (screen_xy - jitter / (vec2(full_size) * taau_render_scale)) - 1.0;
     vec3 ray = vec3(
         ndc_xy.x * proj_inv[0].x + proj_inv[3].x,
         ndc_xy.y * proj_inv[1].y + proj_inv[3].y,

@@ -27,7 +27,8 @@ const float gauss3_kernel[3] = float[3](0.25, 0.5, 0.25);
 
 vec3 shadow_filter_view_pos(ivec2 tap, ivec2 full_size, vec2 jitter, float linear_z) {
     vec2 screen_xy = (vec2(tap) + 0.5) / vec2(full_size);
-    vec2 ndc_xy = screen_xy * 2.0 - 1.0 - jitter;
+    // jitter is a pixel-space offset (rtgi_raster_jitter); convert to NDC
+    vec2 ndc_xy = 2.0 * (screen_xy - jitter / (vec2(full_size) * taau_render_scale)) - 1.0;
     return vec3(
         ndc_xy.x * gbufferProjectionInverse[0].x + gbufferProjectionInverse[3].x,
         ndc_xy.y * gbufferProjectionInverse[1].y + gbufferProjectionInverse[3].y,
