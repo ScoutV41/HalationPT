@@ -11,9 +11,8 @@ layout(r32ui) uniform uimage2D rtgi_emitter_marks_img;
 #endif
 
 // Voxel volume + live 1/16th-block AABB volume for non-full-cube blocks.
-// Iris clears both images at frame start; terrain/block/shadow draws repopulate them.
+// Iris clears the combined image at frame start; terrain/block/shadow draws repopulate it.
 layout(r32ui) uniform uimage3D voxel_img;
-layout(r32ui) uniform uimage3D voxel_shape_img;
 
 #if defined PROGRAM_SHADOW || defined PROGRAM_GBUFFERS_TERRAIN || defined PROGRAM_GBUFFERS_WATER || defined PROGRAM_GBUFFERS_BLOCK
 
@@ -56,7 +55,7 @@ uint get_voxel_fixed_shape(uint block_id, out bool is_fixed_shape) {
     if (block_id == 112u) return VOXEL_SHAPE_SLAB_BOTTOM;
     if (block_id == 113u) return VOXEL_SHAPE_SLAB_TOP;
     // Guaranteed full 1x1x1 cube block classes in block.properties: skip
-    // per-vertex voxel_shape_img atomics and execute once per quad.
+    // per-vertex voxel_img atomics and execute once per quad.
     if (block_id == 5u || block_id == 7u || block_id == 8u || block_id == 11u
         || block_id == 13u || block_id == 17u
         || (block_id >= 19u && block_id <= 27u)
@@ -108,7 +107,7 @@ void update_rt_voxel_grid(
     uint fixed_shape = is_emitter ? VOXEL_SHAPE_CUBE : get_voxel_fixed_shape(block_id, is_fixed_shape);
 
     // Stairs, vanilla slabs, and guaranteed full cubes keep their exact shape
-    // without per-vertex voxel_shape_img AABB capture.
+    // without per-vertex voxel_img AABB capture.
     if (is_fixed_shape && (gl_VertexID & 3) != 0) {
         return;
     }
@@ -239,7 +238,7 @@ void update_rt_voxel_grid(
         uvec3 v_lo = uvec3(clamp(floor(scaled + 0.02), vec3(0.0), vec3(15.0)));
         uvec3 v_hi_m1 = uvec3(clamp(ceil(scaled - 0.02) - 1.0, vec3(0.0), vec3(15.0)));
         uint partial_bit = has_interior ? (1u << 30u) : 0u;
-        uint sc = imageLoad(voxel_shape_img, cell).r;
+        uint sc = imageLoad(voxel_img, voxel_shape_image_coord(cell)).r;
         for (int iter = 0; iter < 16; ++iter) {
             uint desired;
             if ((sc >> 31u) == 0u) {
@@ -254,7 +253,7 @@ void update_rt_voxel_grid(
             if (desired == sc) {
                 break;
             }
-            uint observed = imageAtomicCompSwap(voxel_shape_img, cell, sc, desired);
+            uint observed = imageAtomicCompSwap(voxel_img, voxel_shape_image_coord(cell), sc, desired);
             if (observed == sc) {
                 break;
             }

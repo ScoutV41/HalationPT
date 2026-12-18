@@ -18,6 +18,11 @@ const int rt_voxel_height = (RT_CLIPMAP_SIZE > 128) ? 128 : RT_CLIPMAP_SIZE;
 const ivec3 rt_voxel_size = ivec3(RT_CLIPMAP_SIZE, rt_voxel_height, RT_CLIPMAP_SIZE);
 const vec3 rt_voxel_size_f = vec3(float(RT_CLIPMAP_SIZE), float(rt_voxel_height), float(RT_CLIPMAP_SIZE));
 
+// The combined voxel image stores shape data in a second Y slab.
+ivec3 voxel_shape_image_coord(ivec3 cell) {
+    return cell + ivec3(0, rt_voxel_height, 0);
+}
+
 // Voxel shape classification
 const uint VOXEL_SHAPE_CUBE          = 0u; // Full 1x1x1 solid block
 const uint VOXEL_SHAPE_SLAB_BOTTOM   = 1u; // Bottom half-slab (y in 0.0 .. 0.5)

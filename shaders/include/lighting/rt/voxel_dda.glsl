@@ -2,7 +2,6 @@
 #define INCLUDE_LIGHTING_RT_VOXEL_DDA
 
 #include "/include/lighting/voxel/voxel_storage.glsl"
-uniform usampler3D voxel_shape_sampler;
 #ifdef VOXEL_DDA_USE_OCCUPANCY
 #include "/include/lighting/voxel/emitter_index_layout.glsl"
 uniform usampler2D rtgi_emitter_marks_sampler;
@@ -127,8 +126,8 @@ bool voxel_stair_hit(
     return slab_hit || arm_hit;
 }
 
-bool voxel_custom_box_at(ivec3 cell, out EmitterBox box) {
-    uint sw = texelFetch(voxel_shape_sampler, cell, 0).r;
+bool voxel_custom_box_at(usampler3D grid, ivec3 cell, out EmitterBox box) {
+    uint sw = texelFetch(grid, voxel_shape_image_coord(cell), 0).r;
     if ((sw & (3u << 30u)) != (3u << 30u)) {
         box = EmitterBox(vec3(0.0), vec3(1.0));
         return false;
@@ -143,7 +142,7 @@ bool voxel_custom_box_at(ivec3 cell, out EmitterBox box) {
 }
 
 bool voxel_shape_hit(
-    VoxelRay ray, ivec3 cell, uint payload, uint block_id, uint shape, float start, float end,
+    usampler3D grid, VoxelRay ray, ivec3 cell, uint payload, uint block_id, uint shape, float start, float end,
     vec3 entry_normal, out float distance, out vec3 normal
 ) {
     vec3 base = vec3(cell);
@@ -165,7 +164,7 @@ bool voxel_shape_hit(
             return true;
         }
     } else if (shape == VOXEL_SHAPE_OTHER) {
-        if (!voxel_custom_box_at(cell, box) && entry_normal != vec3(0.0)) {
+        if (!voxel_custom_box_at(grid, cell, box) && entry_normal != vec3(0.0)) {
             distance = start;
             normal = entry_normal;
             return true;
@@ -428,7 +427,7 @@ VoxelHit trace_voxel_segment(
                             bool hits_glass = true;
                             if (gshape == VOXEL_SHAPE_OTHER) {
                                 EmitterBox gbox;
-                                if (voxel_custom_box_at(cell, gbox)) {
+                                if (voxel_custom_box_at(voxel_grid, cell, gbox)) {
                                     float gd;
                                     vec3 gn;
                                     hits_glass = voxel_box_hit(
@@ -468,7 +467,7 @@ VoxelHit trace_voxel_segment(
                         } else {
                             float hit_distance;
                             vec3 normal;
-                            if (voxel_shape_hit(ray, cell, payload, block_id, shape, t, cell_end, entry_normal,
+                            if (voxel_shape_hit(voxel_grid, ray, cell, payload, block_id, shape, t, cell_end, entry_normal,
                                                 hit_distance, normal)) {
                                 // Lacy wall decals (glow lichen) are pass-through on their
                                 // buried back face and zero-thickness side edges.
