@@ -66,6 +66,7 @@ void main() {
     scene_color.rgb = srgb_eotf_inv(base_color.rgb) * rec709_to_working_color;
     // see note in function
     scene_color.a = fixup_translucent(tint.a);
+    scene_color.rgb *= scene_color.a;
 
     vec2 encoded_normal = encode_unit_vector(normal);
 
