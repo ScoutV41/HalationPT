@@ -55,7 +55,7 @@ uvec4 restir_pack(RestirReservoir r) {
         && rtgi_finite(vec4(r.weight, r.target_pdf, r.sample_data.uv))
         && r.weight > 0.0 && r.target_pdf > 0.0;
     if (!ok) {
-        return uvec4(0u, count_packed << 20u, 0u, 0u);
+        return uvec4(0u);
     }
     uint cx = uint(r.sample_data.cell.x) & 1023u;
     uint cy = uint(r.sample_data.cell.y) & 255u;

@@ -130,7 +130,7 @@ RestirGiSlot restir_gi_pack(RestirGiReservoir r) {
         && all(greaterThanEqual(r.sample_data.radiance, vec3(0.0)))
         && r.weight > 0.0 && r.target_pdf > 0.0;
     if (!ok) {
-        return RestirGiSlot(uvec4(0u), uvec4(count_packed << 16u, 0u, 0u, 0u));
+        return RestirGiSlot(uvec4(0u), uvec4(0u));
     }
     vec3 rad = clamp(r.sample_data.radiance, vec3(0.0), vec3(65504.0));
     uvec4 w0 = uvec4(
