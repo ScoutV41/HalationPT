@@ -159,7 +159,7 @@ void main() {
     gbuffer_data.y
         = pack_unorm_2x8(tint.b, clamp01(((is_water == 1) ? rcp(255.0) : 0.0)));
     gbuffer_data.z = pack_unorm_2x8(encode_unit_vector(normal));
-    gbuffer_data.w = pack_unorm_2x8(dither_8bit(light_levels, 0.5));
+    gbuffer_data.w = pack_unorm_2x8(dither_8bit(light_levels, dither));
 
     if (is_water == 1.0) {
         fragment_color = vec4(0.0);

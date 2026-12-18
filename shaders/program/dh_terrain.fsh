@@ -94,7 +94,7 @@ void main() {
             clamp01(float(material_mask) * rcp(255.0))
         );
         gbuffer_data_0.z = pack_unorm_2x8(encode_unit_vector(normal));
-        gbuffer_data_0.w = pack_unorm_2x8(light_levels);
+        gbuffer_data_0.w = pack_unorm_2x8(dither_8bit(light_levels, dither));
         return;
     }
 #endif
@@ -116,5 +116,5 @@ void main() {
         clamp01(float(material_mask) * rcp(255.0))
     );
     gbuffer_data_0.z = pack_unorm_2x8(encode_unit_vector(normal));
-    gbuffer_data_0.w = pack_unorm_2x8(light_levels);
+    gbuffer_data_0.w = pack_unorm_2x8(dither_8bit(light_levels, dither));
 }

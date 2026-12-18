@@ -54,7 +54,7 @@ void main() {
         case DH_BLOCK_STONE:
         case DH_BLOCK_DEEPSLATE:
         case DH_BLOCK_NETHER_STONE:
-            material_mask = 6; // Dirts, stones, deepslate and netherrack
+            material_mask = 0; // Generic solid terrain
             break;
 
         case DH_BLOCK_SAND:
