@@ -15,28 +15,9 @@ invariant gl_Position;
 
 out vec2 uv;
 
-uniform sampler2D noisetex;
-
-uniform mat4 gbufferModelView;
-uniform mat4 gbufferModelViewInverse;
-uniform mat4 gbufferProjection;
-uniform mat4 gbufferProjectionInverse;
-
-uniform vec3 cameraPosition;
-
-uniform float near;
-uniform float far;
-
-uniform ivec2 atlasSize;
-
-uniform float frameTimeCounter;
-uniform float rainStrength;
-
 uniform vec2 taa_offset;
-uniform vec3 light_dir;
 
 #include "/include/utility/space_conversion.glsl"
-#include "/include/vertex/displacement.glsl"
 
 void main() {
     uv = mat2(gl_TextureMatrix[0]) * gl_MultiTexCoord0.xy

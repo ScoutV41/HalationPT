@@ -31,9 +31,6 @@ flat in vec4 tint;
 uniform vec2 view_res;
 uniform vec2 view_pixel_size;
 
-uniform int renderStage;
-uniform float frameTimeCounter;
-
 #include "/include/utility/color.glsl"
 #include "/include/utility/encoding.glsl"
 

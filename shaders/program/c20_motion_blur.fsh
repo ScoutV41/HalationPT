@@ -42,7 +42,6 @@ uniform float far;
 
 uniform vec2 view_res;
 uniform vec2 view_pixel_size;
-uniform vec2 taa_offset;
 
 #define TEMPORAL_REPROJECTION
 #include "/include/utility/space_conversion.glsl"
@@ -65,7 +64,6 @@ void main() {
     }
 
     vec2 velocity = uv - reproject(vec3(uv, depth)).xy;
-    ;
     vec2 pos = uv;
     vec2 increment
         = (0.5 * MOTION_BLUR_INTENSITY / float(MOTION_BLUR_SAMPLES)) * velocity;
@@ -90,5 +88,5 @@ void main() {
         weight_sum += weight;
     }
 
-    scene_color = color_sum * rcp(weight_sum);
+    scene_color = color_sum * rcp(max(weight_sum, 1e-6));
 }

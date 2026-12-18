@@ -27,13 +27,6 @@ flat in uint is_water;
 flat in vec3 light_color;
 flat in vec3 ambient_color;
 
-#if defined PROGRAM_GBUFFERS_WATER
-in vec2 atlas_tile_coord;
-in vec3 tangent_pos;
-flat in vec2 atlas_tile_offset;
-flat in vec2 atlas_tile_scale;
-#endif
-
 #if defined WORLD_OVERWORLD
 #include "/include/fog/overworld/parameters.glsl"
 flat in OverworldFogParameters fog_params;
@@ -44,10 +37,6 @@ flat in OverworldFogParameters fog_params;
 // ------------
 
 uniform sampler2D noisetex;
-
-uniform sampler2D colortex4; // Sky map, lighting colors
-uniform sampler2D colortex5; // Scene history
-uniform sampler2D colortex7; // Volumetric fog scattering
 
 #ifdef CLOUD_SHADOWS
 uniform sampler2D colortex8; // Cloud shadow map
@@ -107,10 +96,6 @@ uniform float time_sunrise;
 uniform float time_noon;
 uniform float time_sunset;
 uniform float time_midnight;
-
-#if defined PROGRAM_GBUFFERS_ENTITIES_TRANSLUCENT
-uniform vec4 entityColor;
-#endif
 
 // ------------
 //   Includes

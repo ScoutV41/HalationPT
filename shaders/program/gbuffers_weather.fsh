@@ -29,22 +29,14 @@ flat in float cloud_base_y;
 
 uniform sampler2D gtexture;
 
-uniform int moonPhase;
 uniform float rainStrength;
-uniform int frameCounter;
 
-uniform vec3 sun_dir;
 
 uniform vec2 taa_offset;
 uniform vec2 view_pixel_size;
 
-uniform float biome_may_snow;
 
 #include "/include/lighting/colors/weather_color.glsl"
-#include "/include/utility/encoding.glsl"
-
-const uint rain_flag = 253u;
-const uint snow_flag = 254u;
 
 void main() {
 #if defined TAA && defined TAAU

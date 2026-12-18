@@ -657,7 +657,7 @@ void main() {
     fragment_color = dither_8bit(fragment_color, bayer16(vec2(texel)));
 
 #if DEBUG_VIEW == DEBUG_VIEW_SAMPLER
-    if (clamp(texel, ivec2(0), ivec2(textureSize(DEBUG_SAMPLER, 0))) == texel) {
+    if (clamp(texel, ivec2(0), ivec2(textureSize(DEBUG_SAMPLER, 0)) - 1) == texel) {
         fragment_color = texelFetch(DEBUG_SAMPLER, texel, 0).rgb;
         fragment_color = display_eotf(fragment_color);
     }

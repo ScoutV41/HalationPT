@@ -47,9 +47,6 @@ vec2 light_levels;
 float colorwheel_ao_unused;
 #else
 in vec2 light_levels;
-#if defined PROGRAM_GBUFFERS_TERRAIN
-in float colorwheel_ao_unused;
-#endif
 #endif
 
 #if defined PROGRAM_GBUFFERS_ENTITIES || defined PROGRAM_GBUFFERS_HAND

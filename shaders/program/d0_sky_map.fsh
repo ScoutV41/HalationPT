@@ -54,7 +54,6 @@ uniform sampler2D colortex13;
 #endif
 
 uniform sampler3D depthtex0; // atmospheric scattering LUT
-uniform sampler2D depthtex1;
 
 uniform sampler2D colortex8; // cloud shadow map
 
@@ -82,7 +81,6 @@ uniform int worldDay;
 uniform int moonPhase;
 uniform float sunAngle;
 
-uniform int frameCounter;
 uniform float frameTime;
 uniform float frameTimeCounter;
 
@@ -97,9 +95,7 @@ uniform vec3 light_dir;
 uniform vec3 sun_dir;
 uniform vec3 moon_dir;
 
-uniform vec2 view_res;
 uniform vec2 view_pixel_size;
-uniform vec2 taa_offset;
 
 uniform float world_age;
 uniform float eye_skylight;

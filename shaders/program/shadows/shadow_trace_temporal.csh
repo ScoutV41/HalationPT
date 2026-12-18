@@ -10,7 +10,6 @@ layout(local_size_x = 8, local_size_y = 8) in;
 //   Uniforms
 // ------------
 
-uniform sampler2D noisetex;
 uniform sampler2D colortex1; // gbuffer 0
 uniform sampler2D colortex2; // gbuffer 1
 uniform sampler2D colortex8; // cloud shadow map

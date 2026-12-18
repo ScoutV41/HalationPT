@@ -15,7 +15,6 @@ out vec2 uv;
 
 flat out vec3 ambient_color;
 flat out vec3 light_color;
-flat out vec3 sky_fallback_color;
 
 #if defined WORLD_OVERWORLD
 flat out vec3 sun_color;
@@ -79,7 +78,6 @@ uniform float time_midnight;
 // ------------
 
 #define ATMOSPHERE_SCATTERING_LUT depthtex0
-#define WEATHER_AURORA
 
 #if defined WORLD_OVERWORLD
 #include "/include/lighting/colors/light_color.glsl"
@@ -131,12 +129,6 @@ void main() {
 
     light_color = texelFetch(colortex4, ivec2(191, 0), 0).rgb;
     ambient_color = texelFetch(colortex4, ivec2(191, 1), 0).rgb;
-#if defined WORLD_OVERWORLD || defined WORLD_END
-    sky_fallback_color = integrate_sky_map_hemisphere();
-#else
-    sky_fallback_color = ambient_color;
-#endif
-
 #if defined WORLD_OVERWORLD
     Weather weather = get_weather();
     CloudsParameters clouds_params = get_clouds_parameters();

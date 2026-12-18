@@ -103,7 +103,6 @@ uniform float biome_humidity;
 // ------------
 
 #define ATMOSPHERE_SCATTERING_LUT depthtex0
-#define MIE_PHASE_CLAMP
 
 #ifdef CLOUDS_VOLUMETRIC_PRECOMPUTE_LOCAL_COVERAGE
 #define CLOUDS_USE_LOCAL_COVERAGE_MAP

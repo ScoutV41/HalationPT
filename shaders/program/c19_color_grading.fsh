@@ -29,14 +29,11 @@ uniform sampler2D colortex0; // bloom tiles
 uniform sampler2D colortex3; // fog transmittance
 uniform sampler2D colortex5; // scene color
 
-uniform float aspectRatio;
 uniform float blindness;
 uniform float darknessFactor;
 uniform float frameTimeCounter;
 
 uniform float biome_cave;
-uniform float time_noon;
-uniform float eye_skylight;
 
 #ifdef BIOME_ADAPTIVE_ATMOSPHERE
 // Biome-Adaptive Atmosphere blend weights (x: hot & dry, y: cold & snowy,
@@ -371,14 +368,4 @@ void main() {
     scene_color = clamp01(scene_color * working_to_display_color);
     scene_color = grade_output(scene_color);
 
-#if 0 // Tonemap plot
-	const float scale = 2.0;
-	vec2 uv_scaled = uv * scale * vec2(1.0, 1.0 / aspectRatio);
-	float x = uv_scaled.x;
-	float y = tonemap(vec3(x)).x;
-
-	if (abs(uv_scaled.x - 1.0) < 0.001 * scale) scene_color = vec3(1.0, 0.0, 0.0);
-	if (abs(uv_scaled.y - 1.0) < 0.001 * scale) scene_color = vec3(1.0, 0.0, 0.0);
-	if (abs(uv_scaled.y - y) < 0.001 * scale) scene_color = vec3(1.0);
-#endif
 }

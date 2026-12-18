@@ -26,7 +26,6 @@ in vec2 uv;
 
 flat in vec3 ambient_color;
 flat in vec3 light_color;
-flat in vec3 sky_fallback_color;
 
 #if defined WORLD_OVERWORLD
 flat in vec3 sun_color;
@@ -131,11 +130,6 @@ uniform float time_midnight;
 
 uniform float world_age;
 uniform float eye_skylight;
-
-/*
-const bool colortex5MipmapEnabled = true;
-const bool colortex11MipmapEnabled = true;
-*/
 
 // ------------
 //   Includes
@@ -385,23 +379,6 @@ void main() {
 #endif
 
         // Rain puddles
-
-#if defined WORLD_OVERWORLD && defined RAIN_PUDDLES
-        if (wetness > eps && biome_may_rain > eps) {
-            bool puddle = get_rain_puddles(
-                position_world,
-                flat_normal,
-                light_levels,
-                material.porosity,
-                material_mask,
-                normal,
-                material.albedo,
-                material.f0,
-                material.roughness,
-                material.ssr_multiplier
-            );
-        }
-#endif
 
         float ao = sample_rt_ao(texel, full_size, jitter, position_view, flat_normal, surface.kind);
 
