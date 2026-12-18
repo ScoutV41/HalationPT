@@ -130,7 +130,7 @@ vec4 draw_crepuscular_rays(
     transmittance
         = mix(vec3(1.0), transmittance, clouds_params.high_and_rays.w);
 
-    return vec4(scattering, 1.0);
+    return vec4(scattering, max_of(transmittance));
 #endif
 }
 

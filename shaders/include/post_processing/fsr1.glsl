@@ -202,7 +202,7 @@ vec3 fsr1_rcas(sampler2D tex, ivec2 texel, float sharpness) {
     // Immediate constants for RCAS sharpening limit
     const float rcas_limit = 0.25 - (1.0 / 16.0);
     vec3 hit_min = min(min4, m) / max(4.0 * max4, vec3(1e-5));
-    vec3 hit_max = (1.0 - max(max4, m)) / min(4.0 * min4 - 4.0, vec3(-1e-5));
+    vec3 hit_max = (1.0 - max(max4, m)) / min(4.0 * min4 - 1.0, vec3(-1e-5));
     vec3 lobe_rgb = max(-hit_min, hit_max);
     float lobe = max(-rcas_limit, min(max_of(lobe_rgb), 0.0)) * sharpness;
 
