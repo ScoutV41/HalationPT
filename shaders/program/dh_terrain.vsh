@@ -66,7 +66,7 @@ void main() {
             break;
 
         case DH_BLOCK_WOOD:
-            material_mask = 10; // Woods
+            material_mask = 29; // Wood
             break;
 
         case DH_BLOCK_METAL:
