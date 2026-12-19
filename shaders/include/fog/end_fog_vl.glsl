@@ -152,7 +152,7 @@ mat2x3 raymarch_end_fog(
 
         float anisotropy = 1.0;
         float scattering_amount = 1.0;
-        for (uint i = 0u; i < multiple_scattering_iterations; ++i) {
+        for (uint j = 0u; j < multiple_scattering_iterations; ++j) {
             float mie_phase
                 = 0.7 * henyey_greenstein_phase(LoV, 0.5 * anisotropy)
                 + 0.3 * isotropic_phase;
