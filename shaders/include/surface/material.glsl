@@ -144,6 +144,9 @@ Material material_from(
     vec3 normal,
     inout vec2 light_levels
 ) {
+#ifdef HARDCODED_EMISSION
+    uint raw_material_mask = material_mask;
+#endif
     material_mask = emitter_palette_id(material_mask);
     vec3 block_pos = fract(world_pos);
 
@@ -692,9 +695,12 @@ Material material_from(
 #endif
                         } else { // 47
 #ifdef HARDCODED_EMISSION
-                            // Pink glow
-                            material.emission = 0.75 * material.albedo
-                                * isolate_hue(hsl, 310.0, 50.0);
+                            // Pink glow: crying obsidian only (aliased from raw 124).
+                            // Raw 47 is spawner/dragon head and must not emit.
+                            if (raw_material_mask == 124u) {
+                                material.emission = 0.75 * material.albedo
+                                    * isolate_hue(hsl, 310.0, 50.0);
+                            }
 #endif
                         }
                     }
