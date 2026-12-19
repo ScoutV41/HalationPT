@@ -24,7 +24,9 @@ vec3 get_voxel_light_color(uint block_id) {
 }
 
 vec3 get_voxel_emission(uint block_id, EmitterBox box) {
-    if (!voxel_emitter_id(block_id)) {
+    // Raw 47 is the shared spawner/dragon-head slot, not a light source. Crying
+    // obsidian uses dedicated ID 124, which aliases palette 47 and keeps emission.
+    if (block_id == 47u || !voxel_emitter_id(block_id)) {
         return vec3(0.0);
     }
     uint palette_id = emitter_palette_id(block_id);
