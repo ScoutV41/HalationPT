@@ -808,7 +808,7 @@ Material material_from(
 #endif
 
 #ifdef HARDCODED_EMISSION
-                            // Redstone block
+                            // Open eyeblossom: only the saturated orange eye emits.
                             material.emission
                                 = 0.9 * material.albedo * step(0.5, hsl.y);
 #endif
