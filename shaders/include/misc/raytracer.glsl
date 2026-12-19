@@ -35,7 +35,7 @@ bool raymarch_depth_buffer(
 
     float ray_length = ray_box_exit_unit(screen_pos, screen_dir);
 
-    float step_length = ray_length * rcp(float(intersection_step_count));
+    float step_length = ray_length * rcp(max(float(intersection_step_count), 1.0));
 
     vec3 ray_step = screen_dir * step_length;
     ray_pos
