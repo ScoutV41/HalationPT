@@ -853,7 +853,14 @@ Material material_from(
         }
     }
 
-    if ((80u <= material_mask && material_mask <= 96u) || (64u <= material_mask && material_mask < 80u)) {
+    if (64u <= material_mask && material_mask < 80u) {
+        // Modded light blocks (Simply Light / Luminax): full-bright colored emitters.
+#ifdef HARDCODED_EMISSION
+        material.emission = material.albedo;
+#endif
+    }
+
+    if (80u <= material_mask && material_mask <= 96u) {
         // Clear glass, stained glass, honey and slime
 #ifdef HARDCODED_SPECULAR
         material.f0 = vec3(0.04);
