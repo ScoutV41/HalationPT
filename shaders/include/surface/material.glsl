@@ -89,7 +89,7 @@ void decode_specular_map(vec4 specular_map, inout Material material) {
         );
     } else if (specular_map.g < 237.5 / 255.0) {
         // Hardcoded metals
-        uint metal_id = clamp(uint(255.0 * specular_map.g) - 230u, 0u, 7u);
+        uint metal_id = clamp(uint(max(255.0 * specular_map.g - 230.0, 0.0)), 0u, 7u);
 
         material.f0 = metal_f0[metal_id];
         material.f82 = metal_f82[metal_id];
