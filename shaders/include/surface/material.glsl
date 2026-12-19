@@ -137,6 +137,34 @@ void decode_specular_map(
     decode_specular_map(specular_map, material);
 }
 
+// Shared copper specular response for solid copper and copper slabs/bars.
+void apply_copper_specular(inout Material material, vec3 hsl) {
+#ifdef HARDCODED_SPECULAR
+    material.roughness = 0.5;
+    material.f0 = vec3(0.01);
+    material.ssr_multiplier = 1.0;
+
+    // Check oxidized parts (blue-green hues)
+    float is_oxidized = step(
+        0.25,
+        max(
+            isolate_hue(hsl, 120.0, 90.0), // Green range
+            isolate_hue(hsl, 180.0, 60.0) // Blue range
+        )
+    );
+    if (is_oxidized > 0.5) {
+        material.roughness = 0.7;
+        material.f0 = vec3(0.015);
+        material.ssr_multiplier = 1.0;
+    }
+#endif
+}
+
+// Shared emission for ochre/verdant/pearlescent froglights.
+vec3 froglight_emission(vec3 albedo, float hsl_z) {
+    return 0.40 * albedo * (0.1 + 0.9 * cube(hsl_z));
+}
+
 Material material_from(
     vec3 albedo_srgb,
     uint material_mask,
@@ -474,57 +502,15 @@ Material material_from(
                                 = material.albedo * linear_step(0.33, 0.5, hsl.z);
 #endif
                         } else { // 27
-// Copper
-#ifdef HARDCODED_SPECULAR
-                            vec3 hsl = rgb_to_hsl(albedo_srgb);
-
-                            material.roughness = 0.5;
-                            material.f0 = vec3(0.01);
-                            material.ssr_multiplier = 1.0;
-
-                            // Check oxidized parts (blue-green hues)
-                            float is_oxidized = step(
-                                0.25,
-                                max(
-                                    isolate_hue(hsl, 120.0, 90.0), // Green
-                                                                   // range
-                                    isolate_hue(hsl, 180.0, 60.0) // Blue range
-                                )
-                            );
-                            if (is_oxidized > 0.5) {
-                                material.roughness = 0.7;
-                                material.f0 = vec3(0.015);
-                                material.ssr_multiplier = 1.0;
-                            }
-#endif
+                            // Copper
+                            apply_copper_specular(material, hsl);
                         }
                     }
                 } else { // 28-32
                     if (material_mask < 30) { // 28-30
                         if (material_mask == 28u) { // 28
-// Copper
-#ifdef HARDCODED_SPECULAR
-                            vec3 hsl = rgb_to_hsl(albedo_srgb);
-
-                            material.roughness = 0.5;
-                            material.f0 = vec3(0.01);
-                            material.ssr_multiplier = 1.0;
-
-                            // Check oxidized parts (blue-green hues)
-                            float is_oxidized = step(
-                                0.25,
-                                max(
-                                    isolate_hue(hsl, 120.0, 90.0), // Green
-                                                                   // range
-                                    isolate_hue(hsl, 180.0, 60.0) // Blue range
-                                )
-                            );
-                            if (is_oxidized > 0.5) {
-                                material.roughness = 0.7;
-                                material.f0 = vec3(0.015);
-                                material.ssr_multiplier = 1.0;
-                            }
-#endif
+                            // Copper
+                            apply_copper_specular(material, hsl);
                         } else { // 29
 // Wood
 #ifdef HARDCODED_SPECULAR
@@ -732,26 +718,16 @@ Material material_from(
                         } else { // 51
 #ifdef HARDCODED_EMISSION
                             // Ochre froglight
-                            material.emission = 0.40 * material.albedo
-                                * (0.1 + 0.9 * cube(hsl.z));
+                            material.emission = froglight_emission(material.albedo, hsl.z);
 #endif
                         }
                     }
                 } else { // 52-56
                     if (material_mask < 54u) { // 52-54
-                        if (material_mask == 52u) { // 52
+                        // Verdant (52) and pearlescent (53) froglights
 #ifdef HARDCODED_EMISSION
-                            // Verdant froglight
-                            material.emission = 0.40 * material.albedo
-                                * (0.1 + 0.9 * cube(hsl.z));
+                        material.emission = froglight_emission(material.albedo, hsl.z);
 #endif
-                        } else { // 53
-#ifdef HARDCODED_EMISSION
-                            // Pearlescent froglight
-                            material.emission = 0.40 * material.albedo
-                                * (0.1 + 0.9 * cube(hsl.z));
-#endif
-                        }
                     } else { // 54-56
                         if (material_mask == 54u) { // 54
 
