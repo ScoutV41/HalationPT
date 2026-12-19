@@ -214,14 +214,13 @@ vec4 water_absorption_approx(
     float water_shadow,
     float layer_dist,
     float LoV,
-    float flat_NoV,
     float fresnel,
     float cloud_shadows,
     out vec3 water_transmittance
 ) {
     vec3 biome_water_color = srgb_eotf_inv(tint.rgb) * rec709_to_working_color;
     vec3 absorption_coeff = biome_water_coeff(biome_water_color);
-    float dist = layer_dist * float(isEyeInWater != 1 || flat_NoV >= 0.0);
+    float dist = layer_dist;
 
     mat2x3 water_fog = water_fog_simple(
         light_color * cloud_shadows * mix(0.20, 1.0, water_shadow),
@@ -728,7 +727,6 @@ void main() {
                 water_shadow,
                 layer_dist,
                 LoV,
-                flat_NoV,
                 water_fresnel,
                 cloud_shadows,
                 water_transmittance
