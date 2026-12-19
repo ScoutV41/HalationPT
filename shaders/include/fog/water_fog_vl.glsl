@@ -161,13 +161,13 @@ mat2x3 raymarch_water_fog(
               caustics_pos += caustics_step) {
         vec3 shadow_screen_pos = distort_shadow_space(shadow_pos) * 0.5 + 0.5;
 
+        float shadow = 1.0;
+        float distance_traveled = 0.0;
 #if defined WORLD_OVERWORLD || defined WORLD_END
         bool in_shadow_map = clamp01(shadow_screen_pos) == shadow_screen_pos;
-        float shadow
-            = in_shadow_map ? texture(shadowtex1, shadow_screen_pos) : 1.0;
+        shadow = in_shadow_map ? texture(shadowtex1, shadow_screen_pos) : 1.0;
 
         // Calculate sunlight transmittance through the volume
-        float distance_traveled = 0.0;
         if (in_shadow_map) {
             ivec2 shadow_texel = clamp(
                 ivec2(shadow_screen_pos.xy * float(shadow_res)),
@@ -186,8 +186,6 @@ mat2x3 raymarch_water_fog(
             15.0 - 15.0 * eye_skylight + max0(eyeAltitude - world_pos.y)
         );
 #else
-#define shadow 1.0
-#define distance_traveled 0.0
         float distance_traveled_sky
             = 15.0 - 15.0 * eye_skylight + max0(eyeAltitude - world_pos.y);
 #endif
