@@ -308,11 +308,11 @@ float vignette(vec2 uv) {
 
     float vignette
         = vignette_size * (uv.x * uv.y - uv.x) * (uv.x * uv.y - uv.y);
-    vignette = pow(
-        vignette,
-        vignette_intensity + 0.1 * biome_cave + 0.3 * blindness
-            + 0.2 * darkness_pulse * darknessFactor
-    );
+    float vignette_exponent
+        = vignette_intensity + 0.1 * biome_cave + 0.3 * blindness
+            + 0.2 * darkness_pulse * darknessFactor;
+    // pow(0, 0) is undefined; a zero exponent means no vignette at all.
+    vignette = vignette_exponent > 0.0 ? pow(vignette, vignette_exponent) : 1.0;
 
     return vignette;
 }
