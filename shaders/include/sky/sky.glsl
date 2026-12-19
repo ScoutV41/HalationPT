@@ -396,7 +396,7 @@ vec3 draw_sky(vec3 ray_dir) {
     vec3 stars_fade
         = exp2(-0.1 * max0(1.0 - ray_dir.y) / max(ambient_color, eps))
         * linear_step(-0.2, 0.0, ray_dir.y);
-    sky += draw_stars(ray_dir, 0.0).xzy * stars_fade;
+    sky += draw_stars(ray_dir, 0.0) * stars_fade;
 #endif
 
     return sky;
