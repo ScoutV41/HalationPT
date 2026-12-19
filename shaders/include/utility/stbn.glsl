@@ -30,7 +30,7 @@ vec4 sample_stbn(ivec2 texel, int frame) {
 // Multi-ray extension: ray 0 uses exact STBN; rays r >= 1 advance by the
 // low-discrepancy R2 lattice so rays within a pixel stay stratified while
 // preserving inter-pixel blue noise.
-vec2 sample_stbn_ray(ivec2 texel, int frame, int ray_index, uint fallback_seed) {
+vec2 sample_stbn_ray(ivec2 texel, int frame, int ray_index) {
     vec2 base = sample_stbn(texel, frame).rg;
     if (ray_index == 0) {
         return base;

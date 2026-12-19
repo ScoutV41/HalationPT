@@ -52,7 +52,7 @@ float emitter_local_l1_weight(
     return fade * float(count) / (1.0 + max(distance_sq, 16.0));
 }
 
-EmitterLocalCache build_emitter_local_cache(vec3 origin, vec3 normal, float max_distance) {
+EmitterLocalCache build_emitter_local_cache(vec3 origin, vec3 normal) {
     ivec3 l1_size = emitter_level_size(1);
     ivec3 l1_base = clamp((ivec3(floor(origin)) - 8) >> 4, ivec3(0), max(l1_size - 2, ivec3(0)));
     int l1_offset = emitter_level_offset(0) + emitter_leaf_count;
@@ -79,7 +79,7 @@ EmitterLocalCache build_emitter_local_cache(vec3 origin, vec3 normal, float max_
 }
 
 float emitter_local_cell_pmf(
-    ivec3 cell, EmitterLocalCache lcache, vec3 origin, vec3 normal, float max_distance
+    ivec3 cell, EmitterLocalCache lcache, vec3 origin, vec3 normal
 ) {
     if (lcache.alpha <= 0.0) {
         return 0.0;
@@ -374,7 +374,7 @@ EmitterSelection select_voxel_emitter_sampled(
             }
             cell = g.cell;
             g_pmf = g.pmf;
-            p_local = emitter_local_cell_pmf(cell, lcache, origin, normal, max_distance);
+            p_local = emitter_local_cell_pmf(cell, lcache, origin, normal);
         }
     }
 
@@ -385,13 +385,13 @@ EmitterSelection select_voxel_emitter_sampled(
 // without pulling sampling loops or weights[8] into query-only shaders.
 float query_voxel_emitter_pmf(vec3 origin, vec3 normal, ivec3 target, float max_distance) {
     float g_pmf = query_voxel_emitter_global(origin, normal, target, max_distance);
-    EmitterLocalCache lcache = build_emitter_local_cache(origin, normal, max_distance);
-    float p_local = emitter_local_cell_pmf(target, lcache, origin, normal, max_distance);
+    EmitterLocalCache lcache = build_emitter_local_cache(origin, normal);
+    float p_local = emitter_local_cell_pmf(target, lcache, origin, normal);
     return (1.0 - lcache.alpha) * g_pmf + lcache.alpha * p_local;
 }
 
 EmitterSelection sample_voxel_emitter(vec3 origin, vec3 normal, uint seed, float max_distance) {
-    EmitterLocalCache lcache = build_emitter_local_cache(origin, normal, max_distance);
+    EmitterLocalCache lcache = build_emitter_local_cache(origin, normal);
     ivec3 dummy_cell = ivec3(-1);
     float dummy_pmf = 0.0;
     float branch_u = random_dimension(seed, EMITTER_ROOT_LEVEL + 10);

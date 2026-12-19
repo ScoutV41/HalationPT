@@ -265,7 +265,7 @@ void main() {
 
     for (int r = 0; r < RTGI_RAY_COUNT && valid_batch; ++r) {
         uint ray_seed = lowbias32(seed + uint(r + 1) * 0x27d4eb2du);
-        vec2 primary_u = sample_stbn_ray(texel, frameCounter, r, ray_seed);
+        vec2 primary_u = sample_stbn_ray(texel, frameCounter, r);
 #if INFO <= 2 && defined RTGI_WORLD_CACHE
         int ray_bounces = (r == 0) ? PT_BOUNCES : 1;
 #else

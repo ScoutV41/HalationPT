@@ -237,9 +237,7 @@ RestirReservoir restir_sample_initial(
     vec3 best_delta = vec3(0.0);
     float best_dist_sq = 0.0;
     vec3 tree_normal = two_sided ? vec3(0.0) : normal;
-    EmitterLocalCache lcache = build_emitter_local_cache(
-        origin, tree_normal, rt_primary_max_distance
-    );
+    EmitterLocalCache lcache = build_emitter_local_cache(origin, tree_normal);
     ivec3 last_local_cell = ivec3(-1);
     float last_local_pmf = 0.0;
     float branch_u0 = random_dimension(seed, EMITTER_ROOT_LEVEL + 10);
