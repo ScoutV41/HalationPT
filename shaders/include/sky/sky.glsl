@@ -102,7 +102,9 @@ vec4 draw_moon(vec3 ray_dir) {
 
     // Get light direction which orbits around moon
     float light_angle = 0.125 * tau * float(moonPhase);
-    vec3 left_dir = normalize(cross(vec3(0.0, 1.0, 0.0), ray_dir));
+    vec3 left_dir = cross(vec3(0.0, 1.0, 0.0), ray_dir);
+    // Vertical rays make the cross product zero; pick any perpendicular axis.
+    left_dir = left_dir == vec3(0.0) ? vec3(1.0, 0.0, 0.0) : normalize(left_dir);
     vec3 light_dir = cos(light_angle) * -ray_dir + sin(light_angle) * left_dir;
     float moon_shadow = dampen(max0(dot(moon_normal, light_dir)));
 
