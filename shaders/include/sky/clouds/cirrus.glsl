@@ -241,7 +241,8 @@ CloudsResult draw_cirrus_clouds(
     //   Cloud Lighting
     // ------------------
 
-    bool moonlit = sun_dir.y < -0.049;
+    // Match the troposphere threshold so both cloud layers switch together.
+    bool moonlit = sun_dir.y < -0.04;
     vec3 light_dir = moonlit ? moon_dir : sun_dir;
     float cos_theta = dot(ray_dir, light_dir);
 
