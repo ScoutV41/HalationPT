@@ -194,8 +194,7 @@ Material material_from(
     material.is_hardcoded_metal = false;
 
     // Hardcoded materials for specific blocks
-    // Using binary split search to minimise branches per fragment (TODO:
-    // measure impact)
+    // Using binary split search to minimise branches per fragment
 
     vec3 hsl = rgb_to_hsl(albedo_srgb);
 

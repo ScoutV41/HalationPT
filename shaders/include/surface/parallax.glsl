@@ -48,7 +48,8 @@ vec2 get_parallax_uv(
         * depth_step;
     vec3 pos = vec3(atlas_tile_coord + ray_step.xy * dither, 0.0);
 
-    while (depth_value - pos.z >= rcp(255.0)) {
+    for (int i = 0; i < POM_SAMPLES + 1; ++i) {
+        if (depth_value - pos.z < rcp(255.0)) break;
         previous_ray_pos = vec3(pos);
         depth_value = get_depth_value(pos.xy, uv_gradient);
         pos += ray_step;

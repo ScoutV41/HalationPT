@@ -568,7 +568,7 @@ vec3 cas_filter(sampler2D sampler, ivec2 texel, const float sharpness) {
     max_color += max_of(max_color, a, c, g, i);
 
     // Smooth minimum distance to the signal limit divided by smooth max
-    vec3 w = clamp01(min(min_color, 2.0 - max_color) / max_color);
+    vec3 w = clamp01(min(min_color, 2.0 - max_color) / max(max_color, vec3(eps)));
     w = 1.0 - sqr(1.0 - w); // Shaping amount of sharpening
     w *= -1.0 / mix(8.0, 5.0, sharpness);
 

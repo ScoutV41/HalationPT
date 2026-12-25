@@ -1,3 +1,6 @@
+#if !defined INCLUDE_BUFFERS
+#define INCLUDE_BUFFERS
+
 // (included by final.fsh)
 //
 // Keep all color attachments within 0..15 for Iris 1.8 compatibility.
@@ -40,3 +43,5 @@ const vec4 colortex0ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 const vec4 colortex3ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 const vec4 colortex13ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 const vec4 shadowcolor0ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+
+#endif // INCLUDE_BUFFERS

@@ -182,7 +182,7 @@ mat2x3 water_fog_simple(
     vec3 extinction_coeff = scattering_coeff + absorption_coeff;
 
     // Multiple scattering approximation from Jessie
-    vec3 scattering_albedo = scattering_coeff / extinction_coeff;
+    vec3 scattering_albedo = scattering_coeff / max(extinction_coeff, vec3(eps));
     vec3 multiple_scattering_factor = 0.84 * scattering_albedo;
     vec3 multiple_scattering_energy
         = multiple_scattering_factor / (1.0 - multiple_scattering_factor);

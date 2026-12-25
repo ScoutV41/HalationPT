@@ -331,8 +331,6 @@ vec3 draw_sky(vec3 ray_dir) { return ambient_color; }
 #elif defined WORLD_END
 
 #include "/include/misc/end_lighting_fix.glsl"
-#include "/include/sky/atmosphere.glsl"
-#include "/include/sky/stars.glsl"
 
 const float sun_solid_angle = cone_angle_to_solid_angle(sun_angular_radius);
 const vec3 end_sun_color = vec3(1.0, 0.5, 0.25);
