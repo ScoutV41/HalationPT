@@ -22,6 +22,7 @@
 - **CRITICAL — Plan Before Editing:** Before creating, modifying, or deleting any files (or running state-changing shell commands), you MUST first inspect the relevant files and output a concise step-by-step edit plan.
 - List the exact file paths you intend to touch, summarize the changes for each, and highlight any risks or edge cases.
 - **STOP after presenting the plan.** Do not invoke `edit`, `write_file`, or state-changing tools until the user explicitly replies to approve the plan.
+- **REMOTE SYNC — Prompt to Push:** After every local commit, prompt the user to commit/push the changes to the remote repository: https://github.com/ScoutV41/HalationPT
 
 
 
