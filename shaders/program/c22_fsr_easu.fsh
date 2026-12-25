@@ -47,12 +47,10 @@ uniform sampler2D colortex0;
 #endif
 #endif
 
-uniform vec2 view_res;
-
 #include "/include/post_processing/fsr1.glsl"
 
 void main() {
-    scene_color = fsr1_easu(SRC_SAMPLER, uv, view_res, taau_render_scale);
+    scene_color = fsr1_easu(SRC_SAMPLER, uv, taau_render_scale);
 }
 
 #ifndef FSR1

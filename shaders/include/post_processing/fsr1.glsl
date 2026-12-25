@@ -84,9 +84,11 @@ void fsr1_easu_set(
 
 // AMD FidelityFX FSR 1.0 EASU (Edge-Adaptive Spatial Upsampling)
 // Samples strictly inside the [0, render_scale] active sub-rectangle of tex.
-vec3 fsr1_easu(sampler2D tex, vec2 uv, vec2 output_size, float render_scale) {
+vec3 fsr1_easu(sampler2D tex, vec2 uv, float render_scale) {
     ivec2 tex_size = textureSize(tex, 0);
-    vec2 input_size = max(floor(vec2(tex_size) * render_scale + 0.5), vec2(1.0));
+    // Match rtgi_active_size so the clamp window equals the rasterized
+    // active sub-rectangle exactly.
+    vec2 input_size = max(ceil(vec2(tex_size) * render_scale - 0.5), vec2(1.0));
     ivec2 max_texel = ivec2(input_size) - 1;
 
     vec2 pp = uv * input_size - 0.5;
