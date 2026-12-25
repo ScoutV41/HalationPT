@@ -26,11 +26,13 @@ void main() {
     vec3 view_pos = transform(gl_ModelViewMatrix, gl_Vertex.xyz);
     vec4 clip_pos = gl_ProjectionMatrix * vec4(view_pos, 1.0);
 
-#if defined TAA && defined TAAU
+#if defined TAAU || defined FSR1
     clip_pos.xy = clip_pos.xy * taau_render_scale
         + clip_pos.w * (taau_render_scale - 1.0);
+#endif
+#ifdef TAAU
     clip_pos.xy += taa_offset * clip_pos.w;
-#elif defined TAA
+#elif defined TAA && !defined FSR1
     clip_pos.xy += taa_offset * clip_pos.w * 0.66;
 #endif
 

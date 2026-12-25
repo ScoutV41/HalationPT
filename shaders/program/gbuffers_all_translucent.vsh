@@ -224,11 +224,13 @@ void main() {
 
     vec4 position_clip = gl_ProjectionMatrix * vec4(position_view, 1.0);
 
-#if defined TAA && defined TAAU
+#if defined TAAU || defined FSR1
     position_clip.xy = position_clip.xy * taau_render_scale
         + position_clip.w * (taau_render_scale - 1.0);
+#endif
+#ifdef TAAU
     position_clip.xy += taa_offset * position_clip.w;
-#elif defined TAA
+#elif defined TAA && !defined FSR1
     position_clip.xy += taa_offset * position_clip.w * 0.66;
 #endif
 

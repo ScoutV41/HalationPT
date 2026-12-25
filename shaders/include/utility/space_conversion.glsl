@@ -39,6 +39,9 @@ vec3 screen_to_view_space(
 #ifdef TAA
 #ifdef TAAU
     vec2 jitter_offset = taa_offset * rcp(taau_render_scale);
+#elif defined FSR1
+    // FSR1 renders unjittered (spatial upscale, no temporal resolve)
+    vec2 jitter_offset = vec2(0.0);
 #else
     vec2 jitter_offset = taa_offset * 0.66;
 #endif
@@ -61,6 +64,9 @@ vec3 view_to_screen_space(
 #ifdef TAA
 #ifdef TAAU
     vec2 jitter_offset = taa_offset * rcp(taau_render_scale);
+#elif defined FSR1
+    // FSR1 renders unjittered (spatial upscale, no temporal resolve)
+    vec2 jitter_offset = vec2(0.0);
 #else
     vec2 jitter_offset = taa_offset * 0.66;
 #endif

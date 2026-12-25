@@ -321,7 +321,7 @@ void main() {
 
     // Clip to TAAU viewport
 
-#if defined TAA && defined TAAU
+#if defined TAAU || defined FSR1
     if (clamp01(coord) != coord) {
         discard;
     }

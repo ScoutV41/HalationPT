@@ -67,11 +67,12 @@ float rtgi_bilinear_weight(ivec2 offset, vec2 fraction) {
 }
 
 vec2 rtgi_raster_jitter(vec2 taa_offset, ivec2 full_size) {
-#if defined TAA && defined TAAU
+#if defined TAAU
     return 0.5 * taa_offset * vec2(full_size);
-#elif defined TAA
+#elif defined TAA && !defined FSR1
     return (0.5 * 0.66) * taa_offset * vec2(full_size);
 #else
+    // FSR1 renders unjittered (spatial upscale, no temporal resolve)
     return vec2(0.0);
 #endif
 }

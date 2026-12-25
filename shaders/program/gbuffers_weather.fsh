@@ -39,7 +39,7 @@ uniform vec2 view_pixel_size;
 #include "/include/lighting/colors/weather_color.glsl"
 
 void main() {
-#if defined TAA && defined TAAU
+#if defined TAAU || defined FSR1
     vec2 coord = gl_FragCoord.xy * view_pixel_size * rcp(taau_render_scale);
     if (clamp01(coord) != coord) {
         discard;

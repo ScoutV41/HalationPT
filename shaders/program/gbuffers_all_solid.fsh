@@ -227,7 +227,7 @@ vec3 draw_end_portal() {
 const float lod_bias = log2(taau_render_scale);
 
 void main() {
-#if defined TAA && defined TAAU
+#if defined TAAU || defined FSR1
     if (taau_uv_outside_viewport(gl_FragCoord.xy * view_pixel_size)) {
         discard;
         return;

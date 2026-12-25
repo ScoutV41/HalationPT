@@ -39,7 +39,7 @@ const float lod_bias = log2(taau_render_scale);
 #include "/include/utility/color.glsl"
 
 void main() {
-#if defined TAA && defined TAAU
+#if defined TAAU || defined FSR1
     vec2 coord = gl_FragCoord.xy * view_pixel_size * rcp(taau_render_scale);
     if (clamp01(coord) != coord) {
         discard;

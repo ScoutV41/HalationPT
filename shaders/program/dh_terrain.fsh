@@ -58,7 +58,7 @@ mat3 get_tbn_matrix(vec3 normal) {
 void main() {
     // Clip to TAAU viewport
 
-#if defined TAA && defined TAAU
+#if defined TAAU || defined FSR1
     if (taau_uv_outside_viewport(gl_FragCoord.xy * view_pixel_size)) {
         discard;
     }
