@@ -179,8 +179,10 @@ mat2x3 raymarch_water_fog(
                 = abs(depth0 - shadow_screen_pos.z) * shadow_depth_scale;
         }
 
-        // Guess the transmittance to sky using trigonometry
-        float distance_traveled_sky = distance_traveled * light_dir.y;
+        // Guess the transmittance to sky using trigonometry. Clamp at zero:
+        // light_dir.y is negative while the active light is below the horizon,
+        // which would otherwise produce sky_transmittance > 1.
+        float distance_traveled_sky = max0(distance_traveled * light_dir.y);
         distance_traveled_sky = min(
             distance_traveled_sky,
             15.0 - 15.0 * eye_skylight + max0(eyeAltitude - world_pos.y)
