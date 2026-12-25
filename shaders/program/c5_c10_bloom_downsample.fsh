@@ -57,6 +57,12 @@ void main() {
     vec2 pad_amount = 3.0 * view_pixel_size * rcp(src_tile_scale);
     vec2 uv_src = clamp(uv, pad_amount, 1.0 - pad_amount) * src_tile_scale
         + src_tile_offset;
+#if BLOOM_TILE_INDEX == 0 && defined FSR1
+    // Tile 0 reads the scene buffer, which under FSR1 holds the low-res
+    // lattice in the [0, render_scale] sub-rectangle; uv_src is in
+    // full-screen UV convention, so scale it into lattice texture UV.
+    uv_src *= taau_render_scale;
+#endif
 
     // 6x6 downsampling filter made from overlapping 4x4 box kernels
     // As described in "Next Generation Post-Processing in Call of Duty Advanced

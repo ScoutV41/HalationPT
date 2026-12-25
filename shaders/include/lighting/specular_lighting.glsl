@@ -305,7 +305,14 @@ vec3 trace_specular_ray(
             return fallback_reflection;
         }
 
-        vec3 reflection = textureLod(colortex5, hit_uv_prev, mip_level).rgb;
+#ifdef FSR1
+        // The previous frame color is the low-res lattice under FSR1;
+        // hit_uv_prev is in full-screen UV convention.
+        vec2 history_uv = hit_uv_prev * taau_render_scale;
+#else
+        vec2 history_uv = hit_uv_prev;
+#endif
+        vec3 reflection = textureLod(colortex5, history_uv, mip_level).rgb;
         if (any(isnan(reflection)) || any(isinf(reflection))) {
             return fallback_reflection;
         }
