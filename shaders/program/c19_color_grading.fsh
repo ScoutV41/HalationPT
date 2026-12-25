@@ -72,12 +72,22 @@ vec3 anamorphic_flare(float exposure) {
 
     vec3 flare = vec3(0.0);
 
+#ifdef FSR1
+    // Sub-rect quad: uv is the full-screen UV of the scene point and the
+    // lattice lives at texture UV uv * taau_render_scale.
+    vec2 flare_uv = uv * taau_render_scale;
+    float flare_uv_scale = taau_render_scale;
+#else
+    vec2 flare_uv = uv;
+    float flare_uv_scale = 1.0;
+#endif
+
     for (int i = 1; i <= 16; ++i) {
         float fi = float(i);
-        float offset = fi * fi * view_pixel_size.x * 2.0;
+        float offset = fi * fi * view_pixel_size.x * 2.0 * flare_uv_scale;
 
-        vec3 tap_neg = max0(texture(colortex5, uv - vec2(offset, 0.0)).rgb);
-        vec3 tap_pos = max0(texture(colortex5, uv + vec2(offset, 0.0)).rgb);
+        vec3 tap_neg = max0(texture(colortex5, flare_uv - vec2(offset, 0.0)).rgb);
+        vec3 tap_pos = max0(texture(colortex5, flare_uv + vec2(offset, 0.0)).rgb);
 
         tap_neg = max0(tap_neg * exposure);
         tap_pos = max0(tap_pos * exposure);

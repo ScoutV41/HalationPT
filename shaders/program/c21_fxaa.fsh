@@ -56,6 +56,15 @@ float max_of(float a, float b, float c, float d, float e) {
 void main() {
     ivec2 texel = ivec2(gl_FragCoord.xy);
 
+#ifdef FSR1
+    // With the sub-rect quad, uv is the full-screen UV of the scene
+    // point; the lattice lives at texture UV uv * taau_render_scale,
+    // where one lattice texel is exactly view_pixel_size.
+    vec2 uv_work = uv * taau_render_scale;
+#else
+    vec2 uv_work = uv;
+#endif
+
     // Detecting where to apply AA
 
     // Fetch 3x3 neighborhood
@@ -157,7 +166,7 @@ void main() {
     }
 
     // Shift UV in the correct direction by half a pixel
-    vec2 current_uv = uv;
+    vec2 current_uv = uv_work;
     if (is_horizontal) {
         current_uv.y += step_length * 0.5;
     } else {
@@ -237,8 +246,8 @@ void main() {
     // Estimating offset
 
     // Compute the distance to each extremity of the edge
-    float distance1 = is_horizontal ? (uv.x - uv1.x) : (uv.y - uv1.y);
-    float distance2 = is_horizontal ? (uv2.x - uv.x) : (uv2.y - uv.y);
+    float distance1 = is_horizontal ? (uv_work.x - uv1.x) : (uv_work.y - uv1.y);
+    float distance2 = is_horizontal ? (uv2.x - uv_work.x) : (uv2.y - uv_work.y);
 
     // In which direction is the extremity of the edge closer?
     bool is_direction_1 = distance1 < distance2;
@@ -284,7 +293,7 @@ void main() {
     // Final read
 
     // Compute the final UV uvinates
-    vec2 final_uv = uv;
+    vec2 final_uv = uv_work;
     if (is_horizontal) {
         final_uv.y += final_offset * step_length;
     } else {
@@ -294,7 +303,7 @@ void main() {
     // Return the color at the new UV coordinates
 #ifdef FSR1
     vec2 scaled_uv = clamp(
-        final_uv * taau_render_scale,
+        final_uv,
         0.5 * view_pixel_size,
         vec2(taau_render_scale) - 0.5 * view_pixel_size
     );
