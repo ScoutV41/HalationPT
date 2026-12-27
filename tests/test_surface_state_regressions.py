@@ -74,12 +74,27 @@ def check_porosity() -> tuple[bool, str]:
     if not match:
         return False, "MATERIAL_POROUS_GROUND is not defined"
     block_id = int(match.group(1))
-    block_mapping = f"block.{10000 + block_id}"
     missing = []
-    if block_mapping not in properties:
-        missing.append(block_mapping)
-    if "get_hardcoded_porosity" not in material:
-        missing.append("get_hardcoded_porosity")
+    if block_id != 127:
+        missing.append(f"expected verified unused ID 127, got {block_id}")
+    required_blocks = {
+        "dirt", "grass_block", "coarse_dirt", "rooted_dirt", "podzol",
+        "mycelium", "mud", "farmland", "moss_block", "pale_moss_block",
+        "gravel", "clay", "soul_sand", "soul_soil",
+    }
+    expected_mapping = str(10000 + block_id)
+    for block in sorted(required_blocks):
+        assignments = re.findall(
+            rf"(?m)^block\.(\d+)\s*=.*\b{re.escape(block)}\b", properties
+        )
+        if assignments != [expected_mapping]:
+            missing.append(f"{block} assignments={assignments}, expected {[expected_mapping]}")
+    if "material.porosity = get_hardcoded_porosity(material_mask);" not in material:
+        missing.append("porosity assignment in material_from")
+    if "if (material_mask == MATERIAL_POROUS_GROUND)" not in material:
+        missing.append("default porous-ground material branch")
+    if "#if defined HARDCODED_SPECULAR && !defined SPECULAR_MAPPING" not in material:
+        missing.append("resource-pack specular precedence")
     return not missing, "dedicated porous-ground mapping present" if not missing else f"missing: {missing}"
 
 

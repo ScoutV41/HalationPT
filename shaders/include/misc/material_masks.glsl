@@ -13,6 +13,9 @@
 #define MATERIAL_NETHER_PORTAL 62
 #define MATERIAL_END_PORTAL 63
 
+// Default porous ground; verified unused and fits the 7-bit voxel payload.
+#define MATERIAL_POROUS_GROUND 127
+
 // Metallic/gem ore blocks (Subtle Ore Glint)
 #define MATERIAL_ORE 111
 #define MATERIAL_ITEM 100

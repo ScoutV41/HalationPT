@@ -165,6 +165,15 @@ vec3 froglight_emission(vec3 albedo, float hsl_z) {
     return 0.40 * albedo * (0.1 + 0.9 * cube(hsl_z));
 }
 
+float get_hardcoded_porosity(uint material_mask) {
+#if defined HARDCODED_SPECULAR && !defined SPECULAR_MAPPING
+    if (material_mask == MATERIAL_POROUS_GROUND) {
+        return 0.65;
+    }
+#endif
+    return 0.0;
+}
+
 Material material_from(
     vec3 albedo_srgb,
     uint material_mask,
@@ -188,7 +197,7 @@ Material material_from(
     material.roughness = 1.0;
     material.sss_amount = 0.0;
     material.sheen_amount = 0.0;
-    material.porosity = 0.0;
+    material.porosity = get_hardcoded_porosity(material_mask);
     material.ssr_multiplier = 0.0;
     material.is_metal = false;
     material.is_hardcoded_metal = false;
@@ -197,6 +206,15 @@ Material material_from(
     // Using binary split search to minimise branches per fragment
 
     vec3 hsl = rgb_to_hsl(albedo_srgb);
+
+    if (material_mask == MATERIAL_POROUS_GROUND) {
+#ifdef HARDCODED_SPECULAR
+        // Preserve material 0's default response while adding ground porosity.
+        float smoothness = 0.33 * smoothstep(0.2, 0.6, hsl.z);
+        material.roughness = sqr(1.0 - smoothness);
+        material.f0 = vec3(0.02);
+#endif
+    }
 
     if (material_mask < 32u) { // 0-32
         if (material_mask < 16u) { // 0-16
