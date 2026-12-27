@@ -242,8 +242,10 @@ void main() {
     RtgiOpaqueDepth surface = rtgi_opaque_depth(texel);
     bool is_hand = surface.kind == rtgi_hand;
     bool is_sky = surface.kind == rtgi_sky;
+    bool lod_fragment = false;
 #ifdef LOD_MOD_ACTIVE
     bool is_lod = surface.kind == rtgi_lod;
+    lod_fragment = is_lod;
     float depth_lod = is_lod ? surface.depth : rtgi_lod_depth(texel);
 #endif
 #ifdef VOXY
@@ -385,44 +387,48 @@ void main() {
 
         // Rain puddles
 
-#if defined WORLD_OVERWORLD && !defined LOD_MOD_ACTIVE
-        get_rain_puddles(
-            position_world,
-            flat_normal,
-            light_levels,
-            material.porosity,
-            material_mask,
-            normal,
-            material.albedo,
-            material.f0,
-            material.roughness,
-            material.ssr_multiplier
-        );
+#if defined WORLD_OVERWORLD
+        if (!lod_fragment) {
+            get_rain_puddles(
+                position_world,
+                flat_normal,
+                light_levels,
+                material.porosity,
+                material_mask,
+                normal,
+                material.albedo,
+                material.f0,
+                material.roughness,
+                material.ssr_multiplier
+            );
+        }
 #endif
 
         // Weather-driven surface states: snow, ice, frost, mud
 
-#if defined WORLD_OVERWORLD && !defined LOD_MOD_ACTIVE
-        apply_weather_surface_states(
-            position_world,
-            flat_normal,
-            light_levels,
-            material_mask,
-            material,
-            normal
-        );
+#if defined WORLD_OVERWORLD
+        if (!lod_fragment) {
+            apply_weather_surface_states(
+                position_world,
+                flat_normal,
+                light_levels,
+                material_mask,
+                material,
+                normal
+            );
+        }
 #endif
 
         // Fire and lava simulation: flicker + crust movement
 
-#if !defined LOD_MOD_ACTIVE
-        apply_fire_lava_simulation(
-            position_world,
-            material_mask,
-            frameTimeCounter,
-            material.emission
-        );
-#endif
+        if (!lod_fragment) {
+            apply_fire_lava_simulation(
+                position_world,
+                material_mask,
+                frameTimeCounter,
+                material.emission
+            );
+        }
 
         float ao = sample_rt_ao(texel, full_size, jitter, position_view, flat_normal, surface.kind);
 
