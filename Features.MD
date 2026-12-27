@@ -4,7 +4,7 @@ Halation PT already has a strong cinematic/post-processing suite, so the best ne
 
 | Priority | Feature | What it would add | Effort |
 |---:|---|---|---|
-| 1 | **Weather-driven surface states** | Snow accumulation and melting, ice formation, persistent wetness, mud, and frost on exposed surfaces. This naturally extends the existing rain-puddle and biome-atmosphere systems. | Medium |
+| 1 | ~~**Weather-driven surface states**~~ ✅ **COMPLETED** | ~~Snow accumulation and melting, ice formation, persistent wetness, mud, and frost on exposed surfaces. This naturally extends the existing rain-puddle and biome-atmosphere systems.~~ Implemented in commit `216ef61` — includes snow accumulation, ice formation on water, frost, mud, and wires up the previously orphaned rain puddles call. | ~~Medium~~ Done |
 | 2 | **Fire and lava simulation** | Flickering firelight, floating embers, smoke, lava crust movement, and heat shimmer. Ideally, fire and lava would also feed the existing voxel emitter/RTGI lighting rather than only affecting bloom. | Medium–high |
 | 3 | **Refractive and transmissive materials** | Rough glass, ice, colored glass, honey/slime, absorption through thick materials, and light-focused caustics. Builds on the existing refraction, SSS, and water work. | High |
 | 4 | **Gust-based wind ecosystem** | Coordinated foliage movement, wind-blown leaves/pollen, changing rain slant, and cloud movement driven by the same gust strength. The pack already has wind and foliage controls to build on. | Medium |
@@ -14,7 +14,7 @@ Halation PT already has a strong cinematic/post-processing suite, so the best ne
 
 ## Recommendation
 
-Start with **weather-driven surface states**, beginning with snow accumulation/melting and ice on exposed water. It would make the world feel more alive without requiring another full-screen effect, and it fits the pack’s current weather/material architecture.
+~~Start with **weather-driven surface states**, beginning with snow accumulation/melting and ice on exposed water. It would make the world feel more alive without requiring another full-screen effect, and it fits the pack’s current weather/material architecture.~~ ✅ **DONE** — implemented in commit `216ef61`.
 
 The next biggest visual upgrade would probably be **fire/lava emitters with RTGI integration**.
 
