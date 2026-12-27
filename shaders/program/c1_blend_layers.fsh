@@ -247,7 +247,7 @@ vec3 blend_layers_with_fog(
         + translucent_color.rgb;
 }
 
-#if defined FIRE_EMBERS || defined FIRE_SMOKE
+#if defined FIRE_EMBERS || defined FIRE_SMOKE || defined HEAT_SHIMMER
 // Read a visible hot source from the existing G-buffer. The returned alpha is
 // the source kind from get_fire_source_kind(); zero means no usable source.
 // All fetches are clamped to the active render viewport for TAAU and FSR1.
@@ -454,6 +454,72 @@ vec4 get_fire_smoke(
     return vec4(color, alpha);
 }
 #endif
+
+#if defined HEAT_SHIMMER
+// Build a bounded logical-UV refraction offset from nearby hot sources. The
+// result is capped to a few physical pixels before it reaches the scene fetch.
+vec2 get_heat_shimmer_uv(
+    vec2 screen_uv,
+    vec3 direction_world,
+    float view_distance,
+    bool is_hand,
+    ivec2 full_size,
+    ivec2 full_active
+) {
+    if (HEAT_SHIMMER_STRENGTH <= 0.0 || is_hand || isEyeInWater != 0) {
+        return vec2(0.0);
+    }
+
+    vec2 result = vec2(0.0);
+    vec2 logical_pixel = view_pixel_size * rcp(taau_render_scale);
+
+    for (int y = 0; y < 3; ++y) {
+        for (int x = 0; x < 3; ++x) {
+            vec2 source_offset = vec2(
+                float(x - 1) * 8.0 * logical_pixel.x,
+                -float(y + 1) * 10.0 * logical_pixel.y
+            );
+            vec4 source = read_fire_source(
+                screen_uv + source_offset,
+                full_size,
+                full_active
+            );
+            if (source.a <= 0.0) {
+                continue;
+            }
+
+            float source_distance = distance(source.xyz, cameraPosition);
+            if (source_distance > 28.0
+                || view_distance < source_distance - 0.35) {
+                continue;
+            }
+
+            vec3 ray_position = cameraPosition
+                + direction_world * source_distance;
+            vec3 offset = ray_position - source.xyz;
+            if (offset.y <= 0.03 || offset.y >= 2.4
+                || length(offset.xz) > 0.8) {
+                continue;
+            }
+
+            float distance_fade = 1.0 - smoothstep(
+                10.0,
+                28.0,
+                source_distance
+            );
+            float seed = fire_hash(floor(source.xyz) + vec3(7.0, 2.0, 5.0));
+            result += get_heat_shimmer_field(
+                offset,
+                frameTimeCounter,
+                seed
+            ) * distance_fade;
+        }
+    }
+
+    return clamp(result, vec2(-1.0), vec2(1.0))
+        * logical_pixel * (2.5 * HEAT_SHIMMER_STRENGTH);
+}
+#endif
 #endif
 
 // https://iquilezles.org/www/articles/texture/texture.htm
@@ -607,6 +673,50 @@ void main() {
 
             if (z_refracted >= -front_position_view.z) {
                 refracted_uv = candidate_uv;
+            }
+        }
+    }
+#endif
+
+#if defined HEAT_SHIMMER
+    // Keep water/glass refraction and LOD projection paths untouched. Accept
+    // the shimmer fetch only when it stays in the active viewport and does not
+    // cross a significant nearer-depth discontinuity.
+    if (!is_translucent && !front_is_lod_terrain && !back_is_lod_terrain) {
+        vec2 shimmer_uv = refracted_uv + get_heat_shimmer_uv(
+            uv,
+            direction_world,
+            view_distance,
+            front_is_hand || back_is_hand,
+            full_size,
+            full_active
+        );
+        if (clamp01(shimmer_uv) == shimmer_uv) {
+            ivec2 shimmer_texel = ivec2(
+                shimmer_uv * taau_render_scale * vec2(full_size)
+            );
+            if (all(greaterThanEqual(shimmer_texel, ivec2(0)))
+                && all(lessThan(shimmer_texel, full_active))) {
+                float shimmer_depth = texelFetch(
+                    depthtex1,
+                    shimmer_texel,
+                    0
+                ).x;
+                bool shimmer_depth_ok = true;
+                if (back_depth < 1.0 && shimmer_depth < 1.0) {
+                    float heat_current_z = screen_to_view_space_depth(
+                        gbufferProjectionInverse,
+                        back_depth
+                    );
+                    float heat_sample_z = screen_to_view_space_depth(
+                        gbufferProjectionInverse,
+                        shimmer_depth
+                    );
+                    shimmer_depth_ok = heat_sample_z >= heat_current_z - 0.35;
+                }
+                if (shimmer_depth_ok) {
+                    refracted_uv = shimmer_uv;
+                }
             }
         }
     }

@@ -274,6 +274,8 @@ const float wetnessHalflife         = 70.0;
   #define FIRE_EMBERS_STRENGTH 1.00 // [0.00 0.25 0.50 0.75 1.00 1.25 1.50 1.75 2.00]
   #define FIRE_SMOKE
   #define FIRE_SMOKE_STRENGTH 1.00 // [0.00 0.25 0.50 0.75 1.00 1.25 1.50 1.75 2.00]
+  #define HEAT_SHIMMER
+  #define HEAT_SHIMMER_STRENGTH 1.00 // [0.00 0.25 0.50 0.75 1.00 1.25 1.50 1.75 2.00]
 
 // Resource Pack Settings
 

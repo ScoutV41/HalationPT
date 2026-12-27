@@ -124,6 +124,32 @@ float get_fire_smoke_density(vec3 offset, float time, float seed) {
     return plume * vertical * mix(0.35, 1.0, noise);
 }
 
+#ifndef HEAT_SHIMMER_STRENGTH
+#define HEAT_SHIMMER_STRENGTH 1.0
+#endif
+
+// Return a small animated refraction field above a hot source. Two independent
+// noise channels provide the direction; the vertical envelope keeps the effect
+// out of the source surface and fades it before the top of the plume.
+vec2 get_heat_shimmer_field(vec3 offset, float time, float seed) {
+    if (offset.y <= 0.03 || offset.y >= 2.4) {
+        return vec2(0.0);
+    }
+
+    float vertical = smoothstep(0.03, 0.18, offset.y)
+        * (1.0 - smoothstep(1.2, 2.4, offset.y));
+    float noise_x = fire_noise(vec3(
+        offset.xz * 3.2 + vec2(time * 0.17, -time * 0.11),
+        offset.y * 2.4 - time * 1.1 + seed * 13.0
+    ));
+    float noise_y = fire_noise(vec3(
+        offset.xz * 4.1 + vec2(-time * 0.09, time * 0.14),
+        offset.y * 3.1 - time * 1.7 + seed * 7.0
+    ));
+    float mask = vertical * mix(0.35, 1.0, noise_x);
+    return (vec2(noise_x, noise_y) * 2.0 - 1.0) * mask;
+}
+
 // ---------------------------------------------------------------------------
 // Fire flicker
 // ---------------------------------------------------------------------------
