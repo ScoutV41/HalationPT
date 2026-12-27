@@ -124,6 +124,7 @@ uniform float time_midnight;
 #include "/include/misc/material_masks.glsl"
 #include "/include/surface/fire_lava.glsl"
 #include "/include/sky/projection.glsl"
+#include "/include/utility/camera_split.glsl"
 #include "/include/utility/color.glsl"
 #include "/include/utility/encoding.glsl"
 #include "/include/utility/fast_math.glsl"
@@ -269,6 +270,39 @@ vec4 read_fire_source(
         return vec4(0.0);
     }
 
+    // colortex1 has no translucent material payload. Reject ambiguous layers
+    // instead of pairing its G-buffer with the other layer's depth.
+    float source_front_depth = texelFetch(depthtex0, source_texel, 0).x;
+    float source_back_depth = texelFetch(depthtex1, source_texel, 0).x;
+    if (source_front_depth != source_back_depth) {
+        return vec4(0.0);
+    }
+
+    float source_depth = source_front_depth;
+    bool source_is_lod = false;
+#ifdef LOD_MOD_ACTIVE
+    float source_front_depth_lod = texelFetch(lod_depth_tex, source_texel, 0).x;
+    float source_back_depth_lod = texelFetch(lod_depth_tex_solid, source_texel, 0).x;
+    if (source_front_depth_lod != source_back_depth_lod) {
+        return vec4(0.0);
+    }
+    bool source_front_is_lod = is_lod_terrain(source_front_depth, source_front_depth_lod);
+    bool source_back_is_lod = is_lod_terrain(source_back_depth, source_back_depth_lod);
+    if (source_front_is_lod != source_back_is_lod) {
+        return vec4(0.0);
+    }
+    source_is_lod = source_front_is_lod;
+    if (source_is_lod) {
+        source_depth = source_front_depth_lod;
+    }
+#endif
+
+    // Sky is invalid on every layer; the hand threshold is native-only because
+    // LOD uses a different projection and has no hand depth layer.
+    if (source_depth >= 1.0 || (!source_is_lod && source_depth < hand_depth)) {
+        return vec4(0.0);
+    }
+
     vec4 gbuffer_data = texelFetch(colortex1, source_texel, 0);
     uint material_mask = uint(round(
         255.0 * unpack_unorm_2x8(gbuffer_data.y).y
@@ -278,20 +312,15 @@ vec4 read_fire_source(
         return vec4(0.0);
     }
 
-    // Do not reconstruct sources from the hand or from sky/LOD depth. The
-    // front depth anchors the effect to the visible surface of the source.
-    float source_depth = texelFetch(depthtex0, source_texel, 0).x;
-    if (source_depth >= 1.0 || source_depth < hand_depth) {
-        return vec4(0.0);
-    }
-
     vec2 source_logical_uv = (vec2(source_texel) + 0.5)
         / vec2(full_size) * rcp(taau_render_scale);
     vec3 source_view = screen_to_view_space(
         vec3(source_logical_uv, source_depth),
-        true
+        true,
+        source_is_lod
     );
-    vec3 source_world = view_to_scene_space(source_view) + cameraPosition;
+    vec3 source_world = view_to_scene_space(source_view)
+        + camera_world_position(cameraPosition);
     return vec4(source_world, source_kind);
 }
 
@@ -331,13 +360,13 @@ vec3 get_fire_embers(
                 continue;
             }
 
-            float source_distance = distance(source.xyz, cameraPosition);
+            float source_distance = distance(source.xyz, camera_world_position(cameraPosition));
             if (source_distance > 32.0
                 || view_distance < source_distance - 0.35) {
                 continue;
             }
 
-            vec3 ray_position = cameraPosition
+            vec3 ray_position = camera_world_position(cameraPosition)
                 + direction_world * source_distance;
             vec3 offset = ray_position - source.xyz;
             if (offset.y < -0.10 || offset.y > 2.1
@@ -406,13 +435,13 @@ vec4 get_fire_smoke(
                 continue;
             }
 
-            float source_distance = distance(source.xyz, cameraPosition);
+            float source_distance = distance(source.xyz, camera_world_position(cameraPosition));
             if (source_distance > 40.0
                 || view_distance < source_distance - 0.35) {
                 continue;
             }
 
-            vec3 ray_position = cameraPosition
+            vec3 ray_position = camera_world_position(cameraPosition)
                 + direction_world * source_distance;
             vec3 offset = ray_position - source.xyz;
             if (offset.y <= 0.02 || offset.y >= 3.2
@@ -488,13 +517,13 @@ vec2 get_heat_shimmer_uv(
                 continue;
             }
 
-            float source_distance = distance(source.xyz, cameraPosition);
+            float source_distance = distance(source.xyz, camera_world_position(cameraPosition));
             if (source_distance > 28.0
                 || view_distance < source_distance - 0.35) {
                 continue;
             }
 
-            vec3 ray_position = cameraPosition
+            vec3 ray_position = camera_world_position(cameraPosition)
                 + direction_world * source_distance;
             vec3 offset = ray_position - source.xyz;
             if (offset.y <= 0.03 || offset.y >= 2.4
