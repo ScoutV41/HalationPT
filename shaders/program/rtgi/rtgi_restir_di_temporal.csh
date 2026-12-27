@@ -177,6 +177,12 @@ RestirReservoir restir_temporal_reuse(
         }
     }
 
+#ifdef RTGI_FRESH_REBUILD
+    // Emitter-removal bookkeeping is preserved above. Without candidate
+    // provenance, no previous reservoir is safe to combine.
+    return initial;
+#endif
+
     RestirReservoir combined = restir_empty_reservoir();
     float m0_count = float(initial.count);
     float m1_count = float(prev.count);
@@ -238,7 +244,11 @@ void main() {
         return;
     }
 
-#if INFO <= 3
+#if defined RTGI_FRESH_REBUILD
+    const bool full_di = true;
+    const bool probe_di = true;
+    const int di_candidates = restir_initial_candidates;
+#elif INFO <= 3
     bool full_di = !prev_state_ok || prev_any_emitter_seen;
     int probe_slot = (texel.x & 3) | ((texel.y & 3) << 2);
     bool probe_di = full_di || (probe_slot == (frameCounter & 15));

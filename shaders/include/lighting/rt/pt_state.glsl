@@ -1,6 +1,13 @@
 #ifndef INCLUDE_LIGHTING_RT_PT_STATE
 #define INCLUDE_LIGHTING_RT_PT_STATE
 
+// Packed ReSTIR reservoirs do not retain animated candidate provenance. When
+// fire animation is active, rebuild every reservoir from current-frame samples
+// and bypass temporal history; only fresh reservoirs may be combined spatially.
+#if defined FIRE_LAVA_SIMULATION && (defined RTGI_RESTIR_DI || defined RTGI_RESTIR_GI)
+#define RTGI_FRESH_REBUILD
+#endif
+
 // rtgi_frame_state_img has one row per parity. Column 0 contains the frame
 // ID, layout tag and exact XY raster jitter in pixels. Columns 1 and 2
 // contain the allocated and active size of the full and GI lattices.
@@ -16,6 +23,9 @@ const uint rtgi_frame_tag = 2u
 #endif
 #ifdef RTGI_WORLD_CACHE
     | 32u
+#endif
+#ifdef RTGI_FRESH_REBUILD
+    | 128u
 #endif
     | 64u
 ;

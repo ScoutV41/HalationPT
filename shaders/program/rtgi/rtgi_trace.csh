@@ -226,7 +226,10 @@ void main() {
     bool has_emitters = has_voxel_emitters();
     bool sample_emitters_this_pixel = has_emitters;
 #ifdef RTGI_USE_RESTIR_DI
-#if INFO <= 3
+#if defined RTGI_FRESH_REBUILD
+    // Fresh reservoirs require current-frame emitter data on every pixel.
+    sample_emitters_this_pixel = has_emitters;
+#elif INFO <= 3
     int prev_bank = 1 - bank;
     uvec4 prev_hdr = imageLoad(rtgi_frame_state_img, ivec2(0, prev_bank));
     bool prev_state_ok = prev_hdr.y == rtgi_frame_tag

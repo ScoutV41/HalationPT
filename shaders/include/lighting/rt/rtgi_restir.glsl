@@ -171,7 +171,11 @@ bool restir_eval_geometry(
     if (cos_x <= 0.0 || cos_y <= 0.0) {
         return false;
     }
-    emission = get_voxel_emission(block_id, box);
+    vec3 pattern_world = voxel_to_scene_space(vec3(s.cell) + point)
+        + camera_world_position(cameraPosition);
+    emission = get_voxel_emission_animated(
+        block_id, box, voxel_to_world_cell(s.cell), pattern_world, frameTimeCounter
+    );
     return max_of(emission) > 0.0;
 }
 
@@ -304,7 +308,11 @@ RestirReservoir restir_sample_initial(
         if (cos_x <= 0.0 || cos_y <= 0.0) {
             continue;
         }
-        vec3 emission = get_voxel_emission(block_id, box);
+        vec3 pattern_world = voxel_to_scene_space(vec3(selected.cell) + point)
+            + camera_world_position(cameraPosition);
+        vec3 emission = get_voxel_emission_animated(
+            block_id, box, voxel_to_world_cell(selected.cell), pattern_world, frameTimeCounter
+        );
         float p_hat = restir_target_pdf_from_geom(emission, cos_x, cos_y, dist_sq);
         float p_area = selected.pmf * (weights[axis] / total_w) / areas[axis];
         if (p_hat <= 0.0 || p_area <= 0.0) {

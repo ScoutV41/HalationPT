@@ -235,6 +235,15 @@ void main() {
         return;
     }
 
+#ifdef RTGI_FRESH_REBUILD
+    // The trace pass already supplied the current initial reservoir. Preserve
+    // removal handling above, but never combine unversioned history.
+    store_gi_reservoir(
+        texel, target_res, restir_gi_temporal_bank, restir_gi_pack(initial)
+    );
+    return;
+#endif
+
     uint pixel_key = guide.x;
     uint seed = lowbias32(pixel_key) ^ lowbias32(uint(frameCounter) + 0xc2b2ae35u);
     uint gi_seed = lowbias32(seed ^ 0x165667b1u);

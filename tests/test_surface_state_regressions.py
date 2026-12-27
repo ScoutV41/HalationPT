@@ -110,19 +110,37 @@ def check_rtgi_paths() -> tuple[bool, str]:
         "shaders/include/lighting/rt/path_trace.glsl",
         "shaders/include/lighting/rt/rtgi_restir.glsl",
     )
-    reuse_files = (
-        "shaders/program/rtgi/rtgi_restir_di_temporal.csh",
-        "shaders/program/rtgi/rtgi_restir_spatial.csh",
-    )
+    fresh_contracts = {
+        "shaders/program/rtgi/rtgi_trace.csh": (
+            "RTGI_FRESH_REBUILD",
+            "sample_emitters_this_pixel = has_emitters;",
+        ),
+        "shaders/program/rtgi/rtgi_restir_di_temporal.csh": (
+            "RTGI_FRESH_REBUILD",
+            "const int di_candidates = restir_initial_candidates;",
+            "return initial;",
+        ),
+        "shaders/program/rtgi/rtgi_restir_gi_temporal.csh": (
+            "RTGI_FRESH_REBUILD",
+            "restir_gi_pack(initial)",
+        ),
+    }
     missing = [
         path for path in emission_files
         if "get_voxel_emission_animated" not in read(path)
     ]
-    missing.extend(
-        path for path in reuse_files
-        if "is_animated_fire_emitter" not in read(path)
+    for path, required in fresh_contracts.items():
+        text = read(path)
+        missing.extend(f"{path}: {item}" for item in required if item not in text)
+    state = read("shaders/include/lighting/rt/pt_state.glsl")
+    state_required = (
+        "#if defined FIRE_LAVA_SIMULATION && (defined RTGI_RESTIR_DI || defined RTGI_RESTIR_GI)",
+        "#define RTGI_FRESH_REBUILD",
+        "#ifdef RTGI_FRESH_REBUILD",
+        "| 128u",
     )
-    return not missing, "all RTGI paths and reuse guards covered" if not missing else f"missing: {missing}"
+    missing.extend(f"pt_state.glsl: {item}" for item in state_required if item not in state)
+    return not missing, "all RTGI paths and fresh-rebuild guards covered" if not missing else f"missing: {missing}"
 
 
 def check_source_reads() -> tuple[bool, str]:
