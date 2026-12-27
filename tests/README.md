@@ -30,3 +30,19 @@ python scripts/validate_shaders.py --compile
 ```
 
 Compiler mode is informational: Iris injects runtime uniforms and macros, so an Iris smoke test is still required. The GitHub Actions workflow runs the include/preprocessor check and records the compiler baseline without blocking on Iris-specific differences.
+
+### Surface-state regression checks
+
+Run the weather/fire integration regressions from the repository root:
+
+```sh
+python tests/test_surface_state_regressions.py
+```
+
+The script checks static integration invariants and shared-formula wiring; it does not replace an Iris runtime smoke test. Run one group while implementing a fix with `--group liquid`, `--group porosity`, `--group lod`, `--group shared-fire`, `--group rtgi`, or `--group source-reads`.
+
+To record the original broken baseline, use `--expect-buggy`. That mode expects every selected fixed-behavior check to fail and must not be used as the post-fix validation mode:
+
+```sh
+python tests/test_surface_state_regressions.py --expect-buggy
+```

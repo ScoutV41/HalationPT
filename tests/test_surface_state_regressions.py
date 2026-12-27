@@ -1,0 +1,192 @@
+"""Static regressions for weather/fire surface-state integration.
+
+These checks supplement scripts/validate_shaders.py; they do not replace an Iris
+runtime smoke test. Default mode expects the fixed behavior. --expect-buggy is
+used only against the original broken baseline and expects each check to fail.
+"""
+
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass
+from pathlib import Path
+import re
+import sys
+from typing import Callable
+
+ROOT = Path(__file__).resolve().parents[1]
+SHADERS = ROOT / "shaders"
+
+
+def read(relative: str) -> str:
+    return (ROOT / relative).read_text(encoding="utf-8-sig")
+
+
+def compact(text: str) -> str:
+    return re.sub(r"\s+", " ", text)
+
+
+def function_body(text: str, signature: str) -> str:
+    start = text.find(signature)
+    if start < 0:
+        raise ValueError(f"missing function signature: {signature}")
+    opening = text.find("{", start + len(signature))
+    if opening < 0:
+        raise ValueError(f"missing function body: {signature}")
+    depth = 0
+    for index in range(opening, len(text)):
+        if text[index] == "{":
+            depth += 1
+        elif text[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return text[opening : index + 1]
+    raise ValueError(f"unterminated function body: {signature}")
+
+
+def check_liquid() -> tuple[bool, str]:
+    text = read("shaders/program/gbuffers_all_translucent.fsh")
+    required = (
+        "apply_weather_surface_states(",
+        "apply_fire_lava_simulation(",
+        "uniform float biome_snowy;",
+        "uniform float biome_temperature;",
+        "uniform float biome_humidity;",
+        "uniform float world_age;",
+    )
+    missing = [item for item in required if item not in text]
+    return not missing, "liquid calls/uniforms present" if not missing else f"missing: {missing}"
+
+
+def check_porosity() -> tuple[bool, str]:
+    masks = read("shaders/include/misc/material_masks.glsl")
+    material = read("shaders/include/surface/material.glsl")
+    properties = read("shaders/block.properties")
+    match = re.search(r"#define\s+MATERIAL_POROUS_GROUND\s+(\d+)", masks)
+    if not match:
+        return False, "MATERIAL_POROUS_GROUND is not defined"
+    block_id = int(match.group(1))
+    block_mapping = f"block.{10000 + block_id}"
+    missing = []
+    if block_mapping not in properties:
+        missing.append(block_mapping)
+    if "get_hardcoded_porosity" not in material:
+        missing.append("get_hardcoded_porosity")
+    return not missing, "dedicated porous-ground mapping present" if not missing else f"missing: {missing}"
+
+
+def check_lod() -> tuple[bool, str]:
+    text = read("shaders/program/d4_deferred_shading.fsh")
+    old_guards = (
+        "#if defined WORLD_OVERWORLD && !defined LOD_MOD_ACTIVE",
+        "#if !defined LOD_MOD_ACTIVE",
+    )
+    present = [guard for guard in old_guards if guard in text]
+    fixed = "bool lod_fragment" in text and "if (!lod_fragment)" in text and not present
+    return fixed, "runtime LOD guard present" if fixed else f"old guards={present}, runtime guard missing"
+
+
+def check_shared_fire() -> tuple[bool, str]:
+    fire = compact(read("shaders/include/surface/fire_lava.glsl"))
+    rtgi = read("shaders/include/lighting/rt/rtgi_emitters.glsl")
+    required_fire = (
+        "get_fire_emission_multiplier",
+        "get_fire_surface_cell",
+        "return crust * (flicker * 0.5 + 0.5);",
+    )
+    missing = [item for item in required_fire if item not in fire]
+    if "vec3 cell_pos = vec3(selected.cell) + 0.5;" in rtgi:
+        missing.append("camera-local selected.cell seed")
+    if "voxel_to_scene_space" not in rtgi:
+        missing.append("voxel-to-world conversion")
+    if "get_voxel_emission_animated" not in rtgi:
+        missing.append("shared animated emission entry point")
+    return not missing, "shared world-space multiplier present" if not missing else f"missing: {missing}"
+
+
+def check_rtgi_paths() -> tuple[bool, str]:
+    emission_files = (
+        "shaders/include/lighting/rt/rtgi_emitters.glsl",
+        "shaders/include/lighting/rt/path_trace.glsl",
+        "shaders/include/lighting/rt/rtgi_restir.glsl",
+    )
+    reuse_files = (
+        "shaders/program/rtgi/rtgi_restir_di_temporal.csh",
+        "shaders/program/rtgi/rtgi_restir_spatial.csh",
+    )
+    missing = [
+        path for path in emission_files
+        if "get_voxel_emission_animated" not in read(path)
+    ]
+    missing.extend(
+        path for path in reuse_files
+        if "is_animated_fire_emitter" not in read(path)
+    )
+    return not missing, "all RTGI paths and reuse guards covered" if not missing else f"missing: {missing}"
+
+
+def check_source_reads() -> tuple[bool, str]:
+    text = read("shaders/program/c1_blend_layers.fsh")
+    body = function_body(text, "vec4 read_fire_source")
+    required = (
+        "source_front_depth",
+        "source_back_depth",
+        "depthtex0",
+        "depthtex1",
+        "lod_depth_tex",
+    )
+    missing = [item for item in required if item not in body]
+    return not missing, "matched depth/LOD reads present" if not missing else f"missing: {missing}"
+
+
+@dataclass(frozen=True)
+class Check:
+    group: str
+    name: str
+    function: Callable[[], tuple[bool, str]]
+
+
+CHECKS = (
+    Check("liquid", "translucent liquid integration", check_liquid),
+    Check("porosity", "default porous-ground data", check_porosity),
+    Check("lod", "runtime native/LOD gating", check_lod),
+    Check("shared-fire", "shared world-space fire multiplier", check_shared_fire),
+    Check("rtgi", "RTGI emission and animated reuse", check_rtgi_paths),
+    Check("source-reads", "matched fire-source depth reads", check_source_reads),
+)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--group",
+        choices=("all",) + tuple(check.group for check in CHECKS),
+        default="all",
+    )
+    parser.add_argument(
+        "--expect-buggy",
+        action="store_true",
+        help="expect each selected fixed-behavior check to fail (baseline only)",
+    )
+    args = parser.parse_args()
+
+    failures = 0
+    selected = [check for check in CHECKS if args.group in ("all", check.group)]
+    for check in selected:
+        try:
+            fixed, detail = check.function()
+        except Exception as exc:  # A broken check must never count as a reproduced bug.
+            print(f"ERROR [{check.group}] {check.name}: {exc}")
+            failures += 1
+            continue
+        passed = not fixed if args.expect_buggy else fixed
+        expectation = "bug reproduced" if args.expect_buggy else "fixed"
+        print(f"{'PASS' if passed else 'FAIL'} [{check.group}] {check.name} ({expectation}): {detail}")
+        failures += 0 if passed else 1
+
+    print(f"{len(selected) - failures}/{len(selected)} checks met expectations")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
