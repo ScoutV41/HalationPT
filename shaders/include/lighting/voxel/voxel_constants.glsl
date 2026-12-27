@@ -3,10 +3,7 @@
 
 // global.glsl included by parent program
 #include "/include/utility/fast_math.glsl"
-
-#ifndef INCLUDE_UTILITY_CAMERA_MOTION
-uniform vec3 cameraPositionFract;
-#endif
+#include "/include/utility/camera_split.glsl"
 
 // Single-volume fine voxel grid layout: 1 block per voxel.
 #ifndef RT_CLIPMAP_SIZE
@@ -56,6 +53,15 @@ vec3 scene_to_voxel_space(vec3 scene_pos) {
 
 vec3 voxel_to_scene_space(vec3 voxel_pos) {
     return voxel_pos + rt_voxel_origin_scene();
+}
+
+// Convert a grid-snapped voxel cell to its canonical, unshifted world cell.
+// The integer path avoids precision loss and remains stable across grid snaps.
+ivec3 voxel_to_world_cell(ivec3 voxel_cell) {
+    ivec3 camera_cell = camera_has_split_position()
+        ? cameraPositionInt
+        : ivec3(floor(cameraPosition));
+    return voxel_cell + camera_cell - (rt_voxel_size >> 1);
 }
 
 bool is_inside_voxel_grid(ivec3 voxel_coord) {

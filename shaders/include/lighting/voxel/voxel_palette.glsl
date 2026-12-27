@@ -4,6 +4,7 @@
 // global.glsl included by parent program
 #include "/include/lighting/voxel/light_colors.glsl"
 #include "emitter_shape.glsl"
+#include "/include/surface/fire_lava.glsl"
 #include "/include/utility/color.glsl"
 
 struct VoxelMaterial {
@@ -50,6 +51,14 @@ vec3 get_voxel_emission(uint block_id, EmitterBox box) {
 // multiplier from cell position and time (see fire_lava.glsl).
 vec3 get_voxel_emission(uint block_id, EmitterBox box, float flicker) {
     return get_voxel_emission_impl(block_id, box, flicker);
+}
+
+// Shared animated-emission entry point for every voxel lighting path.
+vec3 get_voxel_emission_animated(
+    uint block_id, EmitterBox box, ivec3 cell, vec3 world_pos, float time
+) {
+    float multiplier = get_fire_emission_multiplier(block_id, cell, world_pos, time);
+    return get_voxel_emission_impl(block_id, box, multiplier);
 }
 
 vec3 get_voxel_emission(uint payload) {

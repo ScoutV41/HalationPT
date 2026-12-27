@@ -548,29 +548,14 @@ vec4 sample_direct_emitter_ex(
 
     float mis = power_mis(emitter_nee_mis_bias * light_pdf, bsdf_ray_count * bsdf_pdf);
 
-#if defined FIRE_LAVA_SIMULATION
-    // Apply temporal flicker to fire/lava emitters so RTGI direct lighting
-    // matches the raster-side flicker from apply_fire_lava_simulation().
-    float flicker = 1.0;
-    bool is_lava = (block_id == 39u || block_id == 121u);
-    bool is_soul = (block_id == 43u || block_id == 116u);
-    bool is_fire = (block_id == 36u || block_id == 40u
-        || block_id == 114u || block_id == 118u
-        || block_id == 120u || block_id == 123u);
-    if (is_lava || is_soul || is_fire) {
-        vec3 cell_pos = vec3(selected.cell) + 0.5;
-        flicker = get_fire_flicker(cell_pos, frameTimeCounter, is_soul);
-        if (is_lava) {
-#    ifdef LAVA_CRUST_MOVEMENT
-            flicker *= get_lava_crust(cell_pos, frameTimeCounter);
-#    endif
-            flicker = flicker * 0.5 + 0.5;
-        }
-    }
-    vec3 radiance = get_voxel_emission(block_id, box, flicker) * hit.transmittance * ((bsdf_pdf / light_pdf) * mis);
-#else
-    vec3 radiance = get_voxel_emission(block_id, box) * hit.transmittance * ((bsdf_pdf / light_pdf) * mis);
-#endif
+    // Seed from the canonical world cell, but evaluate the crust at the actual
+    // sampled surface point so this matches the raster shared formula.
+    ivec3 world_cell = voxel_to_world_cell(selected.cell);
+    vec3 pattern_world = voxel_to_scene_space(vec3(selected.cell) + point)
+        + camera_world_position(cameraPosition);
+    vec3 radiance = get_voxel_emission_animated(
+        block_id, box, world_cell, pattern_world, frameTimeCounter
+    ) * hit.transmittance * ((bsdf_pdf / light_pdf) * mis);
     sampled_cell = selected.cell;
     return vec4(radiance, 2.0);
 }

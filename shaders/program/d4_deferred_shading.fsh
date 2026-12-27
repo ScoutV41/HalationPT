@@ -262,7 +262,7 @@ void main() {
     vec2 jitter = rtgi_raster_jitter(taa_offset, full_size);
     vec3 position_view = rtgi_opaque_view_pos(surface, gl_FragCoord.xy, full_size, jitter);
     vec3 position_scene = view_to_scene_space(position_view);
-    vec3 position_world = position_scene + cameraPosition;
+    vec3 position_world = position_scene + camera_world_position(cameraPosition);
     vec3 direction_world
         = normalize(position_scene - gbufferModelViewInverse[3].xyz);
 
@@ -424,6 +424,7 @@ void main() {
         if (!lod_fragment) {
             apply_fire_lava_simulation(
                 position_world,
+                flat_normal,
                 material_mask,
                 frameTimeCounter,
                 material.emission
