@@ -1,7 +1,7 @@
 """Validate photonPT shader includes and GLSL structure.
 
-Default mode checks every shader include graph and preprocessor structure
-without requiring a GPU or a GLSL compiler.
+Default mode checks every shader include graph, preprocessor structure, and
+targeted active-world dependencies without requiring a GPU or a GLSL compiler.
 
 Optional compiler mode:
     python scripts/validate_shaders.py --compile
@@ -16,6 +16,7 @@ import argparse
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -25,6 +26,13 @@ SHADER_SUFFIXES = {".glsl", ".fsh", ".vsh", ".csh"}
 INCLUDE_RE = re.compile(r'^\s*#include\s+["<]([^">]+)[">]', re.MULTILINE)
 UNIFORM_RE = re.compile(r"(?m)^[ \t]*uniform\s+[^;]+;")
 UNIFORM_NAME_RE = re.compile(r"([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*;")
+DIRECTIVE_RE = re.compile(r"^\s*#\s*(if|ifdef|ifndef|elif|else|endif)\b(.*)$")
+WORLD_BRANCH_INCLUDE_REQUIREMENTS = {
+    ("include/sky/sky.glsl", "WORLD_END"): (
+        "/include/sky/atmosphere.glsl",
+        "/include/sky/stars.glsl",
+    ),
+}
 
 
 class ValidationError(Exception):
@@ -138,6 +146,78 @@ def check_structure(text: str, path: Path) -> None:
         raise ValidationError(f"{path}: unterminated preprocessor conditional")
 
 
+def extract_world_branch(text: str, macro: str, path: Path) -> str:
+    """Extract a simple defined-macro branch while respecting nested conditionals."""
+    source_lines = text.splitlines()
+    masked_lines = mask_non_code(text).splitlines()
+    branch_re = re.compile(
+        rf"^\s*defined\s*\(?\s*{re.escape(macro)}\s*\)?\s*$"
+    )
+    start = None
+    for index, masked_line in enumerate(masked_lines):
+        match = DIRECTIVE_RE.match(masked_line)
+        if (
+            match
+            and match.group(1) in {"if", "elif"}
+            and branch_re.match(match.group(2))
+        ):
+            start = index
+            break
+    if start is None:
+        raise ValidationError(f"{path}: could not find {macro} branch")
+
+    depth = 0
+    branch = [source_lines[start]]
+    for index in range(start + 1, len(source_lines)):
+        match = DIRECTIVE_RE.match(masked_lines[index])
+        if match:
+            directive = match.group(1)
+            if directive in {"if", "ifdef", "ifndef"}:
+                depth += 1
+            elif directive == "endif":
+                if depth == 0:
+                    return "\n".join(branch)
+                depth -= 1
+            elif depth == 0 and directive in {"elif", "else"}:
+                return "\n".join(branch)
+        branch.append(source_lines[index])
+    raise ValidationError(f"{path}: unterminated {macro} branch")
+
+
+def world_branch_includes(text: str, macro: str, path: Path) -> set[str]:
+    """Return active-looking includes in a world branch, excluding comments."""
+    branch = extract_world_branch(text, macro, path)
+    masked_branch = mask_non_code(branch)
+    includes = set()
+    for match in INCLUDE_RE.finditer(branch):
+        masked_directive = masked_branch[match.start() : match.end()]
+        if "#include" in masked_directive:
+            includes.add(match.group(1))
+    return includes
+
+
+def check_world_branch_dependencies(shaders_dir: Path) -> int:
+    """Check includes required by specific active-world shader branches."""
+    checks = 0
+    for (relative_path, macro), required in WORLD_BRANCH_INCLUDE_REQUIREMENTS.items():
+        path = shaders_dir / relative_path
+        if not path.is_file():
+            continue
+        includes = world_branch_includes(
+            path.read_text(encoding="utf-8-sig"), macro, path
+        )
+        missing = [include for include in required if include not in includes]
+        if missing:
+            raise ValidationError(
+                f"{path}: {macro} branch missing required includes: "
+                + ", ".join(missing)
+            )
+        for include in required:
+            resolve_include(include, path, shaders_dir)
+        checks += 1
+    return checks
+
+
 def shader_files(shaders_dir: Path) -> list[Path]:
     return sorted(
         p for p in shaders_dir.rglob("*")
@@ -219,7 +299,9 @@ def compile_shader(
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--shaders-dir", type=Path, default=ROOT / "shaders")
-    parser.add_argument("--compile", action="store_true", help="also run glslangValidator")
+    parser.add_argument(
+        "--compile", action="store_true", help="also run glslangValidator"
+    )
     parser.add_argument(
         "--glslang",
         default=os.environ.get("GLSLANG_VALIDATOR", "glslangValidator"),
@@ -242,26 +324,84 @@ def main() -> int:
         except (OSError, ValidationError) as exc:
             failures.append(str(exc))
 
-    if args.compile:
-        all_uniforms = collect_uniforms(files)
-        for path in files:
-            if path not in expanded_files or path.parent.name in {"program", "include"}:
-                continue
-            try:
-                error = compile_shader(path, expanded_files[path], shaders_dir, all_uniforms, args.glslang)
-            except OSError as exc:
-                error = str(exc)
-            if error:
-                failures.append(f"{path.relative_to(shaders_dir)}: {error}")
+    world_checks = 0
+    try:
+        world_checks = check_world_branch_dependencies(shaders_dir)
+    except (OSError, ValidationError) as exc:
+        failures.append(str(exc))
 
     if failures:
         print("Shader validation failed:", file=sys.stderr)
         for failure in failures:
             print(f"  {failure}", file=sys.stderr)
         return 1
-    print(f"Validated {len(files)} shader files")
-    if args.compile:
-        print("Compiler mode completed; Iris runtime validation is still required")
+    print(f"Validated {len(files)} shader files (include structure)")
+    print(f"Static world-branch checks passed: {world_checks}")
+    if not args.compile:
+        print("Compiler validation not run (optional --compile mode)")
+        return 0
+
+    compiler = shutil.which(args.glslang)
+    if compiler is None:
+        print(
+            f"Compiler validation not run: executable not found: {args.glslang}",
+            file=sys.stderr,
+        )
+        return 1
+    try:
+        version = subprocess.run(
+            [compiler, "--version"],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=30,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        print(
+            f"Compiler validation not run: could not execute {args.glslang}: {exc}",
+            file=sys.stderr,
+        )
+        return 1
+    if version.returncode:
+        detail = (version.stdout + version.stderr).strip()
+        print(
+            f"Compiler validation not run: {args.glslang} --version failed: {detail}",
+            file=sys.stderr,
+        )
+        return 1
+
+    compiler_failures: list[str] = []
+    compiled_count = 0
+    all_uniforms = collect_uniforms(files)
+    for path in files:
+        if (
+            path not in expanded_files
+            or path.parent.name in {"program", "include"}
+            or path.suffix not in {".vsh", ".fsh", ".csh"}
+        ):
+            continue
+        compiled_count += 1
+        try:
+            error = compile_shader(
+                path, expanded_files[path], shaders_dir, all_uniforms, compiler
+            )
+        except OSError as exc:
+            error = str(exc)
+        if error:
+            compiler_failures.append(f"{path.relative_to(shaders_dir)}: {error}")
+
+    if compiler_failures:
+        print("Compiler validation failed:", file=sys.stderr)
+        for failure in compiler_failures:
+            print(f"  {failure}", file=sys.stderr)
+        return 1
+    if compiled_count == 0:
+        print("Compiler validation not run: no entry points found", file=sys.stderr)
+        return 1
+    print(
+        f"Compiler validation passed for {compiled_count} entry points; "
+        "Iris runtime validation is still required"
+    )
     return 0
 
 
