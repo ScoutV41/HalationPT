@@ -122,6 +122,9 @@ uniform vec2 taa_offset;
 uniform float biome_cave;
 uniform float biome_may_rain;
 uniform float biome_may_snow;
+uniform float biome_snowy;
+uniform float biome_temperature;
+uniform float biome_humidity;
 
 uniform float time_sunrise;
 uniform float time_noon;
@@ -158,6 +161,7 @@ uniform float eye_skylight;
 #include "/include/sky/sky.glsl"
 #include "/include/surface/material.glsl"
 #include "/include/surface/rain_puddles.glsl"
+#include "/include/surface/weather_states.glsl"
 #include "/include/utility/bicubic.glsl"
 #include "/include/utility/color.glsl"
 #include "/include/utility/encoding.glsl"
@@ -379,6 +383,34 @@ void main() {
 #endif
 
         // Rain puddles
+
+#if defined WORLD_OVERWORLD && !defined LOD_MOD_ACTIVE
+        get_rain_puddles(
+            position_world,
+            flat_normal,
+            light_levels,
+            material.porosity,
+            material_mask,
+            normal,
+            material.albedo,
+            material.f0,
+            material.roughness,
+            material.ssr_multiplier
+        );
+#endif
+
+        // Weather-driven surface states: snow, ice, frost, mud
+
+#if defined WORLD_OVERWORLD && !defined LOD_MOD_ACTIVE
+        apply_weather_surface_states(
+            position_world,
+            flat_normal,
+            light_levels,
+            material_mask,
+            material,
+            normal
+        );
+#endif
 
         float ao = sample_rt_ao(texel, full_size, jitter, position_view, flat_normal, surface.kind);
 
