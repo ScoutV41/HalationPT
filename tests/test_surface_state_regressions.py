@@ -177,7 +177,19 @@ def check_source_reads() -> tuple[bool, str]:
         "lod_depth_tex",
     )
     missing = [item for item in required if item not in body]
-    return not missing, "matched depth/LOD reads present" if not missing else f"missing: {missing}"
+    helper_signature = "vec3 get_fire_ray_origin_world"
+    if helper_signature not in text:
+        missing.append("scene-translation-aware ray origin helper")
+    else:
+        helper = compact(function_body(text, helper_signature))
+        for item in ("camera_world_position(cameraPosition)", "gbufferModelViewInverse[3].xyz"):
+            if item not in helper:
+                missing.append(f"ray origin helper missing {item}")
+    for signature in ("vec3 get_fire_embers", "vec4 get_fire_smoke", "vec2 get_heat_shimmer_uv"):
+        caller = function_body(text, signature)
+        if caller.count("get_fire_ray_origin_world()") != 2:
+            missing.append(f"{signature}: expected two scene-aware ray-origin uses")
+    return not missing, "matched depth/LOD reads and scene-aware ray origins present" if not missing else f"missing: {missing}"
 
 
 @dataclass(frozen=True)

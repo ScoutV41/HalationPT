@@ -249,6 +249,13 @@ vec3 blend_layers_with_fog(
 }
 
 #if defined FIRE_EMBERS || defined FIRE_SMOKE || defined HEAT_SHIMMER
+// direction_world and view_distance use the view-ray origin in scene space.
+// Match that origin after converting to canonical world coordinates.
+vec3 get_fire_ray_origin_world() {
+    return camera_world_position(cameraPosition)
+        + gbufferModelViewInverse[3].xyz;
+}
+
 // Read a visible hot source from the existing G-buffer. The returned alpha is
 // the source kind from get_fire_source_kind(); zero means no usable source.
 // All fetches are clamped to the active render viewport for TAAU and FSR1.
@@ -360,13 +367,13 @@ vec3 get_fire_embers(
                 continue;
             }
 
-            float source_distance = distance(source.xyz, camera_world_position(cameraPosition));
+            float source_distance = distance(source.xyz, get_fire_ray_origin_world());
             if (source_distance > 32.0
                 || view_distance < source_distance - 0.35) {
                 continue;
             }
 
-            vec3 ray_position = camera_world_position(cameraPosition)
+            vec3 ray_position = get_fire_ray_origin_world()
                 + direction_world * source_distance;
             vec3 offset = ray_position - source.xyz;
             if (offset.y < -0.10 || offset.y > 2.1
@@ -435,13 +442,13 @@ vec4 get_fire_smoke(
                 continue;
             }
 
-            float source_distance = distance(source.xyz, camera_world_position(cameraPosition));
+            float source_distance = distance(source.xyz, get_fire_ray_origin_world());
             if (source_distance > 40.0
                 || view_distance < source_distance - 0.35) {
                 continue;
             }
 
-            vec3 ray_position = camera_world_position(cameraPosition)
+            vec3 ray_position = get_fire_ray_origin_world()
                 + direction_world * source_distance;
             vec3 offset = ray_position - source.xyz;
             if (offset.y <= 0.02 || offset.y >= 3.2
@@ -517,13 +524,13 @@ vec2 get_heat_shimmer_uv(
                 continue;
             }
 
-            float source_distance = distance(source.xyz, camera_world_position(cameraPosition));
+            float source_distance = distance(source.xyz, get_fire_ray_origin_world());
             if (source_distance > 28.0
                 || view_distance < source_distance - 0.35) {
                 continue;
             }
 
-            vec3 ray_position = camera_world_position(cameraPosition)
+            vec3 ray_position = get_fire_ray_origin_world()
                 + direction_world * source_distance;
             vec3 offset = ray_position - source.xyz;
             if (offset.y <= 0.03 || offset.y >= 2.4
