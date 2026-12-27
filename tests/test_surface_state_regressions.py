@@ -53,8 +53,16 @@ def check_liquid() -> tuple[bool, str]:
         "uniform float biome_temperature;",
         "uniform float biome_humidity;",
         "uniform float world_age;",
+        "mat3 normal_tbn = tbn;",
+        "normal_tbn = tbn_fixed;",
+        "normal_tangent = normalize(normal * normal_tbn);",
     )
     missing = [item for item in required if item not in text]
+    if "surface_effects_enabled" in text:
+        missing.append("broad runtime surface guard")
+    weather = read("shaders/include/surface/weather_states.glsl")
+    if "normal = normalize(mix(normal, flat_normal, ice));" not in weather:
+        missing.append("ice normal blending")
     return not missing, "liquid calls/uniforms present" if not missing else f"missing: {missing}"
 
 

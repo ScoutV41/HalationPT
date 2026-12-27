@@ -405,6 +405,7 @@ bool apply_weather_surface_states(
             material.ssr_multiplier,
             material.sss_amount
         );
+        normal = normalize(mix(normal, flat_normal, ice));
         modified = true;
     }
 

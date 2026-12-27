@@ -122,7 +122,11 @@ uniform float eye_skylight;
 uniform float biome_cave;
 uniform float biome_may_rain;
 uniform float biome_may_snow;
+uniform float biome_snowy;
+uniform float biome_temperature;
+uniform float biome_humidity;
 
+uniform float world_age;
 uniform float time_sunrise;
 uniform float time_noon;
 uniform float time_sunset;
@@ -157,7 +161,10 @@ vec3 light_color, ambient_color;
 #include "/include/misc/material_masks.glsl"
 #include "/include/misc/purkinje_shift.glsl"
 #include "/include/surface/material.glsl"
+#include "/include/surface/fire_lava.glsl"
+#include "/include/surface/weather_states.glsl"
 #include "/include/surface/water_normal.glsl"
+#include "/include/utility/camera_split.glsl"
 #include "/include/utility/color.glsl"
 #include "/include/utility/encoding.glsl"
 #include "/include/utility/fast_math.glsl"
@@ -341,7 +348,7 @@ void main() {
     float depth0 = gl_FragCoord.z;
     float depth1 = texelFetch(depthtex1, ivec2(gl_FragCoord.xy), 0).x;
 
-    vec3 world_pos = position_scene + cameraPosition;
+    vec3 world_pos = position_scene + camera_world_position(cameraPosition);
     vec3 direction_world;
     float view_dist;
     length_normalize(
@@ -352,11 +359,13 @@ void main() {
 
     vec3 view_back_pos = screen_to_view_space(vec3(coord, depth1), true);
 
+    bool lod_fragment = false;
 #ifdef LOD_MOD_ACTIVE
     float depth1_lod
         = texelFetch(lod_depth_tex_solid, ivec2(gl_FragCoord.xy), 0).x;
 
-    if (is_lod_terrain(depth1, depth1_lod)) {
+    lod_fragment = is_lod_terrain(depth1, depth1_lod);
+    if (lod_fragment) {
         view_back_pos
             = screen_to_view_space(vec3(coord, depth1_lod), true, true);
     }
@@ -374,6 +383,7 @@ void main() {
     Material material = water_material;
     vec3 normal = tbn[2];
     vec3 normal_tangent = vec3(0.0, 0.0, 1.0);
+    mat3 normal_tbn = tbn;
 
     bool is_water = material_mask == MATERIAL_WATER;
     bool is_nether_portal = material_mask == MATERIAL_NETHER_PORTAL;
@@ -457,6 +467,7 @@ void main() {
                 subpixel_variance
             );
             normal = tbn_fixed * normal_tangent;
+            normal_tbn = tbn_fixed;
 
             // Toksvig sub-pixel normal-variance roughness.
             material.roughness = clamp(
@@ -559,6 +570,33 @@ void main() {
         // Glass absorbs transmitted light; it has no diffuse scattering lobe.
         material.sss_amount = 0.0;
     }
+#endif
+
+    // Native water/lava only. Hand, block-entity, DH, and Voxy passes are
+    // separate; looking through water does not duplicate these surface calls.
+#ifdef PROGRAM_GBUFFERS_WATER
+#if defined WORLD_OVERWORLD
+    bool weather_modified = apply_weather_surface_states(
+        world_pos,
+        tbn[2],
+        adjusted_light_levels,
+        material_mask,
+        material,
+        normal
+    );
+    if (is_water && weather_modified) {
+        // Water only forms ice here. Derive refraction from the same blended
+        // world normal so lighting and refraction share one surface orientation.
+        normal_tangent = normalize(normal * normal_tbn);
+    }
+#endif
+    apply_fire_lava_simulation(
+        world_pos,
+        tbn[2],
+        material_mask,
+        frameTimeCounter,
+        material.emission
+    );
 #endif
 
     // Shadows
