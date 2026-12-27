@@ -54,10 +54,7 @@ uniform sampler2D colortex11; // clouds history
 uniform sampler2D colortex12; // clouds data
 uniform sampler2D colortex13; // rendered translucent layer
 uniform sampler2D colortex2; // stained glass optical filter data
-
-#ifdef LOD_MOD_ACTIVE
-uniform sampler2D colortex1; // distant water gbuffer
-#endif
+uniform sampler2D colortex1; // gbuffer data 0 / distant water gbuffer
 
 uniform sampler2D depthtex0;
 uniform sampler2D depthtex1;
@@ -125,6 +122,7 @@ uniform float time_midnight;
 #include "/include/misc/lightning_flash.glsl"
 #include "/include/misc/lod_mod_support.glsl"
 #include "/include/misc/material_masks.glsl"
+#include "/include/surface/fire_lava.glsl"
 #include "/include/sky/projection.glsl"
 #include "/include/utility/color.glsl"
 #include "/include/utility/encoding.glsl"
@@ -248,6 +246,130 @@ vec3 blend_layers_with_fog(
     return background_color * (1.0 - translucent_color.a)
         + translucent_color.rgb;
 }
+
+#if defined FIRE_EMBERS
+// Read a visible hot source from the existing G-buffer. The returned alpha is
+// the source kind from get_fire_source_kind(); zero means no usable source.
+// All fetches are clamped to the active render viewport for TAAU and FSR1.
+vec4 read_fire_source(
+    vec2 source_uv,
+    ivec2 full_size,
+    ivec2 full_active
+) {
+    if (any(lessThan(source_uv, vec2(0.0)))
+        || any(greaterThan(source_uv, vec2(1.0)))) {
+        return vec4(0.0);
+    }
+
+    ivec2 source_texel = ivec2(
+        source_uv * taau_render_scale * vec2(full_size)
+    );
+    if (any(lessThan(source_texel, ivec2(0)))
+        || any(greaterThanEqual(source_texel, full_active))) {
+        return vec4(0.0);
+    }
+
+    vec4 gbuffer_data = texelFetch(colortex1, source_texel, 0);
+    uint material_mask = uint(round(
+        255.0 * unpack_unorm_2x8(gbuffer_data.y).y
+    ));
+    float source_kind = get_fire_source_kind(material_mask);
+    if (source_kind <= 0.0) {
+        return vec4(0.0);
+    }
+
+    // Do not reconstruct sources from the hand or from sky/LOD depth. The
+    // front depth anchors the effect to the visible surface of the source.
+    float source_depth = texelFetch(depthtex0, source_texel, 0).x;
+    if (source_depth >= 1.0 || source_depth < hand_depth) {
+        return vec4(0.0);
+    }
+
+    vec2 source_logical_uv = (vec2(source_texel) + 0.5)
+        / vec2(full_size) * rcp(taau_render_scale);
+    vec3 source_view = screen_to_view_space(
+        vec3(source_logical_uv, source_depth),
+        true
+    );
+    vec3 source_world = view_to_scene_space(source_view) + cameraPosition;
+    return vec4(source_world, source_kind);
+}
+
+// Accumulate a small, fixed set of ember billboards on the view ray at each
+// nearby source's depth. This keeps the effect perspective-scaled without
+// adding geometry, particles, or another color attachment.
+vec3 get_fire_embers(
+    vec2 screen_uv,
+    vec3 direction_world,
+    float view_distance,
+    bool is_hand,
+    ivec2 full_size,
+    ivec2 full_active
+) {
+    if (FIRE_EMBERS_STRENGTH <= 0.0 || is_hand || isEyeInWater != 0) {
+        return vec3(0.0);
+    }
+
+    vec3 result = vec3(0.0);
+    vec2 logical_pixel = view_pixel_size * rcp(taau_render_scale);
+
+    // Search only below the current pixel: the source is visible underneath
+    // the rising effect. Nine taps bound the cost on every profile.
+    for (int y = 0; y < 3; ++y) {
+        for (int x = 0; x < 3; ++x) {
+            vec2 source_offset = vec2(
+                float(x - 1) * 9.0 * logical_pixel.x,
+                -float(y + 1) * 11.0 * logical_pixel.y
+            );
+            vec4 source = read_fire_source(
+                screen_uv + source_offset,
+                full_size,
+                full_active
+            );
+            if (source.a <= 0.0) {
+                continue;
+            }
+
+            float source_distance = distance(source.xyz, cameraPosition);
+            if (source_distance > 32.0
+                || view_distance < source_distance - 0.35) {
+                continue;
+            }
+
+            vec3 ray_position = cameraPosition
+                + direction_world * source_distance;
+            vec3 offset = ray_position - source.xyz;
+            if (offset.y < -0.10 || offset.y > 2.1
+                || length(offset.xz) > 0.9) {
+                continue;
+            }
+
+            float distance_fade = 1.0 - smoothstep(
+                12.0,
+                32.0,
+                source_distance
+            );
+            vec3 cell = floor(source.xyz);
+            for (int particle = 0; particle < 2; ++particle) {
+                float seed = fire_hash(
+                    cell + vec3(float(particle) * 17.0, 5.0, 11.0)
+                );
+                float ember = get_fire_ember(
+                    offset,
+                    frameTimeCounter,
+                    seed
+                );
+                vec3 ember_color = abs(source.a - 2.0) < 0.5
+                    ? vec3(0.20, 0.55, 1.0)
+                    : vec3(1.0, 0.20, 0.025);
+                result += ember_color * (ember * distance_fade);
+            }
+        }
+    }
+
+    return result * (1.4 * FIRE_EMBERS_STRENGTH);
+}
+#endif
 
 // https://iquilezles.org/www/articles/texture/texture.htm
 vec4 smooth_filter(sampler2D sampler, vec2 coord) {
@@ -544,6 +666,18 @@ void main() {
 #endif
 
     fragment_color += foreground.rgb;
+
+#if defined FIRE_EMBERS
+    // Add embers before fog so the existing atmospheric extinction applies.
+    fragment_color += get_fire_embers(
+        uv,
+        direction_world,
+        view_distance,
+        front_is_hand || back_is_hand,
+        full_size,
+        full_active
+    );
+#endif
 
     // Blend fog
 

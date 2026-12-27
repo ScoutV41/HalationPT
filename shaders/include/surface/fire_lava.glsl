@@ -46,6 +46,57 @@ float fire_noise(vec3 x) {
     );
 }
 
+#ifndef FIRE_EMBERS_STRENGTH
+#define FIRE_EMBERS_STRENGTH 1.0
+#endif
+
+// ---------------------------------------------------------------------------
+// Shared fire-source classification for raster effects. The return value is
+// 0 for a non-source, 1 for lava, 2 for soul fire, and 3 for regular fire.
+// Keep this raw-mask based: deferred shading remaps emitter palette IDs later.
+// ---------------------------------------------------------------------------
+
+float get_fire_source_kind(uint material_mask) {
+    if (material_mask == 39u || material_mask == 121u) {
+        return 1.0;
+    }
+    if (material_mask == 43u || material_mask == 116u) {
+        return 2.0;
+    }
+    if (material_mask == 36u || material_mask == 40u
+        || material_mask == 114u || material_mask == 118u
+        || material_mask == 120u || material_mask == 123u) {
+        return 3.0;
+    }
+    return 0.0;
+}
+
+// Evaluate one world-space ember at an offset from its source. The seed is
+// stable per source/particle, while life cycles continuously upward. This is
+// deliberately texture-free so the include remains usable in compute shaders.
+float get_fire_ember(vec3 offset, float time, float seed) {
+    float life = fract(time * 0.38 + seed);
+    float angle = fire_hash(vec3(seed * 31.0, 4.7, 9.2)) * 6.2831853;
+    float spread = mix(
+        0.12,
+        0.42,
+        fire_hash(vec3(seed * 17.0, 1.3, 8.1))
+    );
+    vec3 center = vec3(
+        cos(angle) * spread + sin(time * 1.3 + seed * 19.0) * life * 0.12,
+        0.12 + life * 1.65,
+        sin(angle) * spread
+    );
+
+    vec3 delta = offset - center;
+    float size = mix(0.055, 0.022, life);
+    float ember_distance = length(delta * vec3(1.0, 1.35, 1.0));
+    float particle = 1.0 - smoothstep(size * 0.35, size, ember_distance);
+    float envelope = smoothstep(0.0, 0.08, life)
+        * (1.0 - smoothstep(0.72, 1.0, life));
+    return particle * envelope;
+}
+
 // ---------------------------------------------------------------------------
 // Fire flicker
 // ---------------------------------------------------------------------------
