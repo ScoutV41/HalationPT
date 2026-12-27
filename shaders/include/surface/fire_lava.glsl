@@ -97,6 +97,33 @@ float get_fire_ember(vec3 offset, float time, float seed) {
     return particle * envelope;
 }
 
+#ifndef FIRE_SMOKE_STRENGTH
+#define FIRE_SMOKE_STRENGTH 1.0
+#endif
+
+// Return a soft density for a rising smoke plume at an offset from its source.
+// The plume widens and drifts with height; animated value noise breaks up the
+// silhouette without requiring a texture or a particle buffer.
+float get_fire_smoke_density(vec3 offset, float time, float seed) {
+    if (offset.y <= 0.02 || offset.y >= 3.2) {
+        return 0.0;
+    }
+
+    float height = clamp(offset.y / 3.2, 0.0, 1.0);
+    vec2 wind = vec2(time * 0.035 + seed * 0.7, time * 0.012);
+    vec2 plume_xz = offset.xz - wind * height;
+    float radius = mix(0.18, 0.72, height);
+    float radial = length(plume_xz);
+    float plume = 1.0 - smoothstep(radius * 0.25, radius, radial);
+    float vertical = smoothstep(0.02, 0.22, offset.y)
+        * (1.0 - smoothstep(1.9, 3.2, offset.y));
+    float noise = fire_noise(vec3(
+        offset.xz * 2.1 + vec2(time * 0.06, -time * 0.04),
+        offset.y * 1.3 - time * 0.25 + seed * 17.0
+    ));
+    return plume * vertical * mix(0.35, 1.0, noise);
+}
+
 // ---------------------------------------------------------------------------
 // Fire flicker
 // ---------------------------------------------------------------------------

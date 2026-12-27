@@ -247,7 +247,7 @@ vec3 blend_layers_with_fog(
         + translucent_color.rgb;
 }
 
-#if defined FIRE_EMBERS
+#if defined FIRE_EMBERS || defined FIRE_SMOKE
 // Read a visible hot source from the existing G-buffer. The returned alpha is
 // the source kind from get_fire_source_kind(); zero means no usable source.
 // All fetches are clamped to the active render viewport for TAAU and FSR1.
@@ -295,6 +295,7 @@ vec4 read_fire_source(
     return vec4(source_world, source_kind);
 }
 
+#if defined FIRE_EMBERS
 // Accumulate a small, fixed set of ember billboards on the view ray at each
 // nearby source's depth. This keeps the effect perspective-scaled without
 // adding geometry, particles, or another color attachment.
@@ -369,6 +370,90 @@ vec3 get_fire_embers(
 
     return result * (1.4 * FIRE_EMBERS_STRENGTH);
 }
+#endif
+
+#if defined FIRE_SMOKE
+// Accumulate a soft plume on the view ray at each nearby source's depth.
+// RGB is density-weighted for a stable average color; alpha is clamped so
+// overlapping sources cannot produce an opaque full-screen artifact.
+vec4 get_fire_smoke(
+    vec2 screen_uv,
+    vec3 direction_world,
+    float view_distance,
+    bool is_hand,
+    ivec2 full_size,
+    ivec2 full_active
+) {
+    if (FIRE_SMOKE_STRENGTH <= 0.0 || is_hand || isEyeInWater != 0) {
+        return vec4(0.0);
+    }
+
+    vec4 result = vec4(0.0);
+    vec2 logical_pixel = view_pixel_size * rcp(taau_render_scale);
+
+    for (int y = 0; y < 3; ++y) {
+        for (int x = 0; x < 3; ++x) {
+            vec2 source_offset = vec2(
+                float(x - 1) * 12.0 * logical_pixel.x,
+                -float(y + 1) * 16.0 * logical_pixel.y
+            );
+            vec4 source = read_fire_source(
+                screen_uv + source_offset,
+                full_size,
+                full_active
+            );
+            if (source.a <= 0.0) {
+                continue;
+            }
+
+            float source_distance = distance(source.xyz, cameraPosition);
+            if (source_distance > 40.0
+                || view_distance < source_distance - 0.35) {
+                continue;
+            }
+
+            vec3 ray_position = cameraPosition
+                + direction_world * source_distance;
+            vec3 offset = ray_position - source.xyz;
+            if (offset.y <= 0.02 || offset.y >= 3.2
+                || length(offset.xz) > 1.4) {
+                continue;
+            }
+
+            float distance_fade = 1.0 - smoothstep(
+                16.0,
+                40.0,
+                source_distance
+            );
+            float seed = fire_hash(floor(source.xyz) + vec3(3.0, 9.0, 1.0));
+            float density = get_fire_smoke_density(
+                offset,
+                frameTimeCounter,
+                seed
+            );
+            vec3 smoke_color = abs(source.a - 2.0) < 0.5
+                ? vec3(0.16, 0.20, 0.26)
+                : vec3(0.16, 0.17, 0.19);
+            float warm_base = 1.0 - smoothstep(0.1, 1.1, offset.y);
+            smoke_color = mix(
+                smoke_color,
+                vec3(0.32, 0.12, 0.045),
+                warm_base * 0.35
+            );
+            result.rgb += smoke_color * (density * distance_fade);
+            result.a += density * distance_fade;
+        }
+    }
+
+    float alpha = clamp(
+        result.a * (0.24 * FIRE_SMOKE_STRENGTH),
+        0.0,
+        0.72
+    );
+    vec3 color = result.rgb / max(result.a, 1e-4);
+    return vec4(color, alpha);
+}
+#endif
 #endif
 
 // https://iquilezles.org/www/articles/texture/texture.htm
@@ -677,6 +762,21 @@ void main() {
         full_size,
         full_active
     );
+#endif
+
+#if defined FIRE_SMOKE
+    // Alpha-blend smoke before fog as well, keeping it in the scene's HDR
+    // lighting path rather than applying it as a display-space overlay.
+    vec4 smoke_sample = get_fire_smoke(
+        uv,
+        direction_world,
+        view_distance,
+        front_is_hand || back_is_hand,
+        full_size,
+        full_active
+    );
+    fragment_color = fragment_color * (1.0 - smoke_sample.a)
+        + smoke_sample.rgb * smoke_sample.a;
 #endif
 
     // Blend fog
