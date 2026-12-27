@@ -201,7 +201,7 @@ Every custom control, exactly where it lives:
 
 **Profile pinning (important):** Low/Medium/High/Ultra force the whole cinematic/lens group OFF (Lens Raindrops, Environmental Lens Vignette, Immersive Status Vignettes, Handheld Sway, Anamorphic, Chromatic Aberration, Eye Adaptation, Enhanced Underwater Optics) while keeping Ore Glint, Rain Puddles, Biome-Adaptive Atmosphere and Cave Ambience Boost ON — so switching profiles resets your cinematic toggles. Only the **Screenshot** profile enables the cinematic group (it deliberately keeps Eye Adaptation OFF for a stable exposure). Set your cinematic options *after* picking a profile.
 
-### Recommended settings — 1440p, RX 9070 XT + Ryzen 7 7800X3D
+### Recommended settings - 1440p, High to Mid range setup. (Benchmark Specs: RX 9070 XT, 7800x3D, 32GB DDR5)
 
 **Core (start here):**
 - Profile: **High** (RTGI half-res, ReSTIR DI, world-space cache, 2048² shadows @ 10 chunks, PT 2 bounces). Step up to **Ultra** if you want ReSTIR GI and 160 m shadows and are still above your target fps; drop to **Medium** only in massive survival bases with `Entity Shadows` off.
@@ -220,4 +220,4 @@ Every custom control, exactly where it lives:
 
 ---
 
-*Provenance: compiled from `git log` / `git diff a74f7c7..291b202`, `shaders/shaders.properties` and `shaders/lang/en_US.lang`. No shader code was modified in producing this document.*
+
