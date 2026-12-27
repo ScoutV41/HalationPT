@@ -88,17 +88,27 @@ float rcp_length(vec2 v) { return inversesqrt(dot(v, v)); }
 
 float rcp_length(vec3 v) { return inversesqrt(dot(v, v)); }
 
-// Computes the length of a vector and normalizes it using one inversesqrt
+// Computes length and normalization, with a safe path for tiny/zero inputs
 void length_normalize(vec2 v, out vec2 normalized, out float len) {
     float len_sq = length_squared(v);
-    float rcp_len = inversesqrt(max(len_sq, 1e-12));
+    if (len_sq <= 1e-12) {
+        len = sqrt(len_sq);
+        normalized = len > 0.0 ? v / len : vec2(0.0);
+        return;
+    }
+    float rcp_len = inversesqrt(len_sq);
     len = len_sq * rcp_len;
     normalized = rcp_len * v;
 }
 
 void length_normalize(vec3 v, out vec3 normalized, out float len) {
     float len_sq = length_squared(v);
-    float rcp_len = inversesqrt(max(len_sq, 1e-12));
+    if (len_sq <= 1e-12) {
+        len = sqrt(len_sq);
+        normalized = len > 0.0 ? v / len : vec3(0.0);
+        return;
+    }
+    float rcp_len = inversesqrt(len_sq);
     len = len_sq * rcp_len;
     normalized = rcp_len * v;
 }
