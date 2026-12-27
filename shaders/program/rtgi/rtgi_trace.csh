@@ -65,6 +65,7 @@ uniform mat4 shadowProjection;
 uniform vec3 cameraPosition;
 #endif
 uniform int frameCounter;
+uniform float frameTimeCounter;
 
 uniform vec3 light_dir;
 

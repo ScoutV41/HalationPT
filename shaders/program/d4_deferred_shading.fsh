@@ -162,6 +162,7 @@ uniform float eye_skylight;
 #include "/include/surface/material.glsl"
 #include "/include/surface/rain_puddles.glsl"
 #include "/include/surface/weather_states.glsl"
+#include "/include/surface/fire_lava.glsl"
 #include "/include/utility/bicubic.glsl"
 #include "/include/utility/color.glsl"
 #include "/include/utility/encoding.glsl"
@@ -409,6 +410,17 @@ void main() {
             material_mask,
             material,
             normal
+        );
+#endif
+
+        // Fire and lava simulation: flicker + crust movement
+
+#if !defined LOD_MOD_ACTIVE
+        apply_fire_lava_simulation(
+            position_world,
+            material_mask,
+            frameTimeCounter,
+            material.emission
         );
 #endif
 

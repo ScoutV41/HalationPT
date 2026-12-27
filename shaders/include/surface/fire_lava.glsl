@@ -1,0 +1,166 @@
+#if !defined INCLUDE_SURFACE_FIRE_LAVA
+#define INCLUDE_SURFACE_FIRE_LAVA
+
+#include "/include/misc/material_masks.glsl"
+#include "/include/utility/fast_math.glsl"
+
+// ---------------------------------------------------------------------------
+// Fire and lava simulation: temporal flicker for fire-based emitters and
+// animated crust movement for lava surfaces. All noise is world-space stable
+// so TAA remains stable. Flicker is seeded per block position so adjacent
+// fire blocks flicker independently.
+//
+// This include is pure-function: all time/position inputs are passed as
+// parameters so it can be used from both raster and compute contexts.
+// ---------------------------------------------------------------------------
+
+#ifndef FIRE_FLICKER_STRENGTH
+#define FIRE_FLICKER_STRENGTH 1.0
+#endif
+
+#ifndef LAVA_CRUST_SPEED
+#define LAVA_CRUST_SPEED 1.0
+#endif
+
+// ---------------------------------------------------------------------------
+// Hash-based value noise for flicker (cheap, no texture fetch needed in
+// compute contexts where noisetex may not be bound)
+// ---------------------------------------------------------------------------
+
+float fire_hash(vec3 p) {
+    p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
+    p *= 17.0;
+    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+float fire_noise(vec3 x) {
+    vec3 i = floor(x);
+    vec3 f = fract(x);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+        mix(mix(fire_hash(i + vec3(0.0, 0.0, 0.0)), fire_hash(i + vec3(1.0, 0.0, 0.0)), f.x),
+            mix(fire_hash(i + vec3(0.0, 1.0, 0.0)), fire_hash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+        mix(mix(fire_hash(i + vec3(0.0, 0.0, 1.0)), fire_hash(i + vec3(1.0, 0.0, 1.0)), f.x),
+            mix(fire_hash(i + vec3(0.0, 1.0, 1.0)), fire_hash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y),
+        f.z
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Fire flicker
+// ---------------------------------------------------------------------------
+// Returns a multiplier in [1.0 - amplitude, 1.0 + amplitude] that modulates
+// emission brightness. Uses two octaves of value noise scrolling upward at
+// different speeds, seeded by block position so each fire block flickers
+// independently. Soul fire uses a slower, subtler curve.
+
+float get_fire_flicker(vec3 world_pos, float time, bool is_soul) {
+#ifndef FIRE_LAVA_SIMULATION
+    return 1.0;
+#endif
+
+    // Seed per block cell so adjacent fires flicker independently
+    vec3 cell = floor(world_pos);
+    float seed = fire_hash(cell);
+
+    // Time offsets per block to desynchronize neighbors
+    float t = time + seed * 37.0;
+
+    float speed = is_soul ? 1.5 : 3.0;
+    float amplitude = is_soul ? 0.15 : 0.30;
+
+    // Two octaves scrolling upward (fire rises)
+    float n1 = fire_noise(vec3(cell.xz * 1.7, t * speed + seed * 13.0));
+    float n2 = fire_noise(vec3(cell.xz * 4.3 + 17.0, t * speed * 2.3 + seed * 7.0));
+
+    float flicker = (n1 * 0.65 + n2 * 0.35) * 2.0 - 1.0; // [-1, 1]
+
+    return 1.0 + flicker * amplitude * FIRE_FLICKER_STRENGTH;
+}
+
+// ---------------------------------------------------------------------------
+// Lava crust movement
+// ---------------------------------------------------------------------------
+// Returns a multiplier for lava emission. Molten cracks glow bright ( > 1.0),
+// cooled crust darkens ( < 1.0). The crust pattern slowly scrolls to simulate
+// convection. Uses texture-based noise when available for smoother results.
+
+float get_lava_crust(vec3 world_pos, float time) {
+#ifndef LAVA_CRUST_MOVEMENT
+    return 1.0;
+#endif
+
+    vec3 cell = floor(world_pos);
+
+    // Slow convection drift, seeded per cell
+    float seed = fire_hash(cell);
+    float t = time * 0.15 * LAVA_CRUST_SPEED + seed * 23.0;
+
+    // Large-scale crust plates
+    float plate = fire_noise(vec3(world_pos.xz * 0.8 + vec2(t, t * 0.7), seed * 5.0));
+
+    // Fine crack detail
+    float crack = fire_noise(vec3(world_pos.xz * 3.5 - vec2(t * 1.3, t), seed * 11.0));
+
+    // Crust: dark plates with bright molten cracks between them
+    float crust_mask = smoothstep(0.35, 0.65, plate);
+    float crack_mask = smoothstep(0.55, 0.80, crack);
+
+    // Molten cracks glow brighter, crust plates dim
+    float brightness = mix(0.55, 1.0, crust_mask); // crust dimming
+    brightness += crack_mask * (1.0 - crust_mask) * 0.8; // crack glow
+
+    // Subtle global pulse (lava "breathing")
+    brightness *= 0.92 + 0.08 * sin(time * 0.7 + seed * 6.2831);
+
+    return brightness;
+}
+
+// ---------------------------------------------------------------------------
+// Main entry point — called from deferred shading after material_from()
+// ---------------------------------------------------------------------------
+
+void apply_fire_lava_simulation(
+    vec3 world_pos,
+    uint material_mask,
+    float time,
+    inout vec3 emission
+) {
+#if !defined FIRE_LAVA_SIMULATION
+    return;
+#endif
+
+    // Early out: no emission to modulate
+    if (max_of(emission) <= 0.0) {
+        return;
+    }
+
+    // Note: material_mask here is the RAW mask (before emitter_palette_id
+    // remapping in material_from). Fire-family blocks:
+    //   36 = campfire:lit=true, torchflower
+    //   39 = lava, flowing_lava
+    //   40 = fire
+    //   43 = soul_fire, soul_campfire:lit=true
+    //   114 = torch, 116 = soul_torch, 118 = copper_torch, 120 = redstone_torch
+    //   121 = lava_cauldron
+
+    bool is_lava = (material_mask == 39u || material_mask == 121u);
+    bool is_soul = (material_mask == 43u || material_mask == 116u);
+    bool is_fire = (material_mask == 36u || material_mask == 40u
+        || material_mask == 114u || material_mask == 118u
+        || material_mask == 120u || material_mask == 123u); // 123 = furnace:lit
+
+    if (is_lava) {
+#ifdef LAVA_CRUST_MOVEMENT
+        emission *= get_lava_crust(world_pos, time);
+#endif
+        // Lava also gets a subtle flicker on top of crust
+        emission *= get_fire_flicker(world_pos, time, false) * 0.5 + 0.5;
+    } else if (is_soul) {
+        emission *= get_fire_flicker(world_pos, time, true);
+    } else if (is_fire) {
+        emission *= get_fire_flicker(world_pos, time, false);
+    }
+}
+
+#endif // INCLUDE_SURFACE_FIRE_LAVA

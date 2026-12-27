@@ -23,7 +23,7 @@ vec3 get_voxel_light_color(uint block_id) {
     return peak > 0.0 ? color / peak : vec3(1.0);
 }
 
-vec3 get_voxel_emission(uint block_id, EmitterBox box) {
+vec3 get_voxel_emission_impl(uint block_id, EmitterBox box, float flicker) {
     // Raw 47 is the shared spawner/dragon-head slot, not a light source. Crying
     // obsidian uses dedicated ID 124, which aliases palette 47 and keeps emission.
     if (block_id == 47u || !voxel_emitter_id(block_id)) {
@@ -39,13 +39,31 @@ vec3 get_voxel_emission(uint block_id, EmitterBox box) {
     float area_scale = max_of(areas) >= 0.99
         ? 1.0
         : clamp(3.0 / max(dot(areas, vec3(1.0)), 1e-4), 1.0, 48.0);
-    return color * (voxel_emission_anchor * EMISSION_STRENGTH * voxel_light_response(level) * area_scale);
+    return color * (voxel_emission_anchor * EMISSION_STRENGTH * voxel_light_response(level) * area_scale * flicker);
+}
+
+vec3 get_voxel_emission(uint block_id, EmitterBox box) {
+    return get_voxel_emission_impl(block_id, box, 1.0);
+}
+
+// Flickered variant for fire/lava emitters — caller computes the flicker
+// multiplier from cell position and time (see fire_lava.glsl).
+vec3 get_voxel_emission(uint block_id, EmitterBox box, float flicker) {
+    return get_voxel_emission_impl(block_id, box, flicker);
 }
 
 vec3 get_voxel_emission(uint payload) {
     return get_voxel_emission(
         (payload >> 24u) & 0x7Fu,
         voxel_emitter_box_from_payload(payload)
+    );
+}
+
+vec3 get_voxel_emission(uint payload, float flicker) {
+    return get_voxel_emission_impl(
+        (payload >> 24u) & 0x7Fu,
+        voxel_emitter_box_from_payload(payload),
+        flicker
     );
 }
 

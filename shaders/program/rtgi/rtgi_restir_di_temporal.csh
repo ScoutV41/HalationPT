@@ -35,6 +35,7 @@ uniform mat4 gbufferPreviousModelView;
 uniform mat4 gbufferPreviousProjection;
 #include "/include/utility/camera_motion.glsl"
 uniform int frameCounter;
+uniform float frameTimeCounter;
 
 #include "/include/utility/random.glsl"
 #include "/include/lighting/rt/pt_state.glsl"

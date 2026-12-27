@@ -3,6 +3,7 @@
 
 #include "/include/lighting/voxel/emitter_index_layout.glsl"
 #include "/include/utility/random.glsl"
+#include "/include/surface/fire_lava.glsl"
 #include "voxel_dda.glsl"
 
 uint load_emitter_word(int word) {
@@ -546,7 +547,30 @@ vec4 sample_direct_emitter_ex(
     }
 
     float mis = power_mis(emitter_nee_mis_bias * light_pdf, bsdf_ray_count * bsdf_pdf);
+
+#if defined FIRE_LAVA_SIMULATION
+    // Apply temporal flicker to fire/lava emitters so RTGI direct lighting
+    // matches the raster-side flicker from apply_fire_lava_simulation().
+    float flicker = 1.0;
+    bool is_lava = (block_id == 39u || block_id == 121u);
+    bool is_soul = (block_id == 43u || block_id == 116u);
+    bool is_fire = (block_id == 36u || block_id == 40u
+        || block_id == 114u || block_id == 118u
+        || block_id == 120u || block_id == 123u);
+    if (is_lava || is_soul || is_fire) {
+        vec3 cell_pos = vec3(selected.cell) + 0.5;
+        flicker = get_fire_flicker(cell_pos, frameTimeCounter, is_soul);
+        if (is_lava) {
+#    ifdef LAVA_CRUST_MOVEMENT
+            flicker *= get_lava_crust(cell_pos, frameTimeCounter);
+#    endif
+            flicker = flicker * 0.5 + 0.5;
+        }
+    }
+    vec3 radiance = get_voxel_emission(block_id, box, flicker) * hit.transmittance * ((bsdf_pdf / light_pdf) * mis);
+#else
     vec3 radiance = get_voxel_emission(block_id, box) * hit.transmittance * ((bsdf_pdf / light_pdf) * mis);
+#endif
     sampled_cell = selected.cell;
     return vec4(radiance, 2.0);
 }

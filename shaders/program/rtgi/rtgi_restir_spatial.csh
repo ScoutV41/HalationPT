@@ -71,6 +71,7 @@ uniform mat4 gbufferProjection;
 uniform vec3 cameraPosition;
 #endif
 uniform int frameCounter;
+uniform float frameTimeCounter;
 
 #include "/include/utility/random.glsl"
 #include "/include/utility/stbn.glsl"
