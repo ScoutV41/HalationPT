@@ -17,7 +17,15 @@ const float world_cache_fp_scale = 2048.0;
 const uint world_cache_max_frame_samples = 1024u;
 const uint world_cache_reset_bit = 1u << 30u;
 const uint world_cache_count_mask = 0x3FFFFFFFu;
+#ifdef FIRE_LAVA_SIMULATION
+// BUG-05 fix: bound temporal latency when animated emitters (fire/lava) are
+// active. The resolve-pass EMA converges within ~3 frames instead of ~16,
+// preventing stale animated-emitter radiance from lingering in the cache.
+// Static scenes (no FIRE_LAVA_SIMULATION) retain the original 16-frame window.
+const float world_cache_max_age = 3.0;
+#else
 const float world_cache_max_age = 16.0;
+#endif
 const uint world_cache_evict_frames = 64u;
 
 // 32-byte std430 slot:
