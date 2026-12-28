@@ -277,46 +277,62 @@ vec4 read_fire_source(
         return vec4(0.0);
     }
 
-    // colortex1 has no translucent material payload. Reject ambiguous layers
-    // instead of pairing its G-buffer with the other layer's depth.
     float source_front_depth = texelFetch(depthtex0, source_texel, 0).x;
     float source_back_depth = texelFetch(depthtex1, source_texel, 0).x;
-    if (source_front_depth != source_back_depth) {
-        return vec4(0.0);
-    }
 
-    float source_depth = source_front_depth;
+    float source_depth;
+    float source_kind;
     bool source_is_lod = false;
+
+    if (source_front_depth != source_back_depth) {
+        // Translucent layer: the translucent water pass encodes hot-source
+        // kind in colortex2.a (0.125=lava, 0.25=soul fire, 0.375=regular
+        // fire). Water (a=0.0) and glass (a=1.0) in front of a source are
+        // rejected since their payload cannot be safely paired with the
+        // hot source's depth. Translucent hot sources are native-only.
+        vec4 translucent_payload = texelFetch(colortex2, source_texel, 0);
+        source_kind = floor(translucent_payload.a * 8.0 + 0.5);
+        if (source_kind < 1.0 || source_kind > 3.0) {
+            return vec4(0.0);
+        }
+        source_depth = source_front_depth;
+        if (source_depth >= 1.0 || source_depth < hand_depth) {
+            return vec4(0.0);
+        }
+    } else {
+        // Opaque layer: read material from the colortex1 G-buffer.
+        source_depth = source_front_depth;
 #ifdef LOD_MOD_ACTIVE
-    float source_front_depth_lod = texelFetch(lod_depth_tex, source_texel, 0).x;
-    float source_back_depth_lod = texelFetch(lod_depth_tex_solid, source_texel, 0).x;
-    if (source_front_depth_lod != source_back_depth_lod) {
-        return vec4(0.0);
-    }
-    bool source_front_is_lod = is_lod_terrain(source_front_depth, source_front_depth_lod);
-    bool source_back_is_lod = is_lod_terrain(source_back_depth, source_back_depth_lod);
-    if (source_front_is_lod != source_back_is_lod) {
-        return vec4(0.0);
-    }
-    source_is_lod = source_front_is_lod;
-    if (source_is_lod) {
-        source_depth = source_front_depth_lod;
-    }
+        float source_front_depth_lod = texelFetch(lod_depth_tex, source_texel, 0).x;
+        float source_back_depth_lod = texelFetch(lod_depth_tex_solid, source_texel, 0).x;
+        if (source_front_depth_lod != source_back_depth_lod) {
+            return vec4(0.0);
+        }
+        bool source_front_is_lod = is_lod_terrain(source_front_depth, source_front_depth_lod);
+        bool source_back_is_lod = is_lod_terrain(source_back_depth, source_back_depth_lod);
+        if (source_front_is_lod != source_back_is_lod) {
+            return vec4(0.0);
+        }
+        source_is_lod = source_front_is_lod;
+        if (source_is_lod) {
+            source_depth = source_front_depth_lod;
+        }
 #endif
 
-    // Sky is invalid on every layer; the hand threshold is native-only because
-    // LOD uses a different projection and has no hand depth layer.
-    if (source_depth >= 1.0 || (!source_is_lod && source_depth < hand_depth)) {
-        return vec4(0.0);
-    }
+        // Sky is invalid on every layer; the hand threshold is native-only because
+        // LOD uses a different projection and has no hand depth layer.
+        if (source_depth >= 1.0 || (!source_is_lod && source_depth < hand_depth)) {
+            return vec4(0.0);
+        }
 
-    vec4 gbuffer_data = texelFetch(colortex1, source_texel, 0);
-    uint material_mask = uint(round(
-        255.0 * unpack_unorm_2x8(gbuffer_data.y).y
-    ));
-    float source_kind = get_fire_source_kind(material_mask);
-    if (source_kind <= 0.0) {
-        return vec4(0.0);
+        vec4 gbuffer_data = texelFetch(colortex1, source_texel, 0);
+        uint material_mask = uint(round(
+            255.0 * unpack_unorm_2x8(gbuffer_data.y).y
+        ));
+        source_kind = get_fire_source_kind(material_mask);
+        if (source_kind <= 0.0) {
+            return vec4(0.0);
+        }
     }
 
     vec2 source_logical_uv = (vec2(source_texel) + 0.5)

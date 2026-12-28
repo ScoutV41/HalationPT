@@ -806,6 +806,15 @@ void main() {
         refraction_data.zw = split_2x8(normal_tangent.y * 0.5 + 0.5);
         // Water RGB Beer-Lambert transmittance (alpha = 0 preserves stained glass marker).
         glass_filter_data = vec4(water_transmittance, 0.0);
+    } else if (!is_glass) {
+        // Encode hot-source kind for translucent hot sources (e.g., lava).
+        // colortex2.a values: 0.0=water/none, 0.125=lava, 0.25=soul fire,
+        // 0.375=regular fire, 1.0=glass. Values <= 0.5 avoid the glass path
+        // in c1_blend_layers and leave rgb=vec3(1.0) so blending is unaffected.
+        float hot_source_kind = get_fire_source_kind(material_mask);
+        if (hot_source_kind > 0.0) {
+            glass_filter_data.a = hot_source_kind * 0.125;
+        }
     }
 #endif
 }
