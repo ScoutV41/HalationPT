@@ -211,6 +211,51 @@ def check_source_reads() -> tuple[bool, str]:
     return not missing, "matched depth/LOD reads and scene-aware ray origins present" if not missing else f"missing: {missing}"
 
 
+def check_lod_source_gate() -> tuple[bool, str]:
+    # BUG-03: the LOD front/back depth-equality guard ran before the source
+    # was classified as native or LOD, so a native opaque source in front of
+    # a translucent LOD layer (e.g. distant water) was rejected even though
+    # both is_lod_terrain() results were false. The equality guard must run
+    # only inside the source_is_lod branch, after classification.
+    body = compact(function_body(read("shaders/program/c1_blend_layers.fsh"), "vec4 read_fire_source"))
+    equality_guard = "if (source_front_depth_lod != source_back_depth_lod)"
+    classification = "bool source_front_is_lod = is_lod_terrain("
+    missing = []
+    if body.count(equality_guard) != 1:
+        missing.append("expected exactly one LOD depth-equality guard")
+    for required in (
+        classification,
+        "if (source_front_is_lod != source_back_is_lod)",
+        "if (source_front_depth != source_back_depth)",
+        "source_is_lod = source_front_is_lod;",
+    ):
+        if required not in body:
+            missing.append(f"missing: {required}")
+    if not missing:
+        guard_pos = body.find(equality_guard)
+        if body.find(classification) > guard_pos:
+            missing.append("LOD equality guard still runs before classification")
+        # Brace-match the if (source_is_lod) { ... } block that follows the
+        # classification assignment and require the guard to live inside it.
+        branch_start = body.find("if (source_is_lod) {")
+        if branch_start < 0 or branch_start > guard_pos:
+            missing.append("LOD equality guard not inside the source_is_lod branch")
+        else:
+            depth = 0
+            branch_end = -1
+            for index in range(branch_start, len(body)):
+                if body[index] == "{":
+                    depth += 1
+                elif body[index] == "}":
+                    depth -= 1
+                    if depth == 0:
+                        branch_end = index
+                        break
+            if branch_end < 0 or guard_pos > branch_end:
+                missing.append("LOD equality guard escapes the source_is_lod branch")
+    return not missing, "LOD equality guard scoped to LOD sources" if not missing else f"missing: {missing}"
+
+
 @dataclass(frozen=True)
 class Check:
     group: str
@@ -226,6 +271,7 @@ CHECKS = (
     Check("rtgi", "RTGI emission and animated reuse", check_rtgi_paths),
     Check("rtgi", "animated emission preserves non-emitters", check_rtgi_emission_guard),
     Check("source-reads", "matched fire-source depth reads", check_source_reads),
+    Check("source-reads", "LOD equality guard scoped to LOD sources", check_lod_source_gate),
 )
 
 

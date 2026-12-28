@@ -305,9 +305,6 @@ vec4 read_fire_source(
 #ifdef LOD_MOD_ACTIVE
         float source_front_depth_lod = texelFetch(lod_depth_tex, source_texel, 0).x;
         float source_back_depth_lod = texelFetch(lod_depth_tex_solid, source_texel, 0).x;
-        if (source_front_depth_lod != source_back_depth_lod) {
-            return vec4(0.0);
-        }
         bool source_front_is_lod = is_lod_terrain(source_front_depth, source_front_depth_lod);
         bool source_back_is_lod = is_lod_terrain(source_back_depth, source_back_depth_lod);
         if (source_front_is_lod != source_back_is_lod) {
@@ -315,6 +312,12 @@ vec4 read_fire_source(
         }
         source_is_lod = source_front_is_lod;
         if (source_is_lod) {
+            // LOD depth equality is required only when the LOD layer is the
+            // selected source; a translucent LOD background behind a native
+            // source must not reject it.
+            if (source_front_depth_lod != source_back_depth_lod) {
+                return vec4(0.0);
+            }
             source_depth = source_front_depth_lod;
         }
 #endif

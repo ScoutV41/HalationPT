@@ -5,7 +5,7 @@
 - **Repository:** HalationPT / photonPT
 - **Audited baseline:** `2a5418f` (`main` at the time of the audit)
 - **Scope:** Recent shader fixes and their dependent camera, emitter, material, and cache paths; the merge documentation changes; and the untracked `RELEASE_NOTES_V1.2.md`.
-- **Source changes:** BUG-01 and BUG-02 have been fixed (see Resolution sections below). BUG-03 through BUG-06 remain open. This document serves as a debugging log and remediation guide.
+- **Source changes:** BUG-01 through BUG-03 have been fixed (see Resolution sections below). BUG-04 through BUG-06 remain open. This document serves as a debugging log and remediation guide.
 - **Line numbers:** All locations refer to baseline `2a5418f`. Re-check line numbers after subsequent edits.
 - **Runtime status:** Static code tracing and repository validation were performed. No live Iris/GPU runtime was available, so visual reproduction and final confirmation still require an in-game smoke test.
 
@@ -17,7 +17,7 @@ Entries are ordered by priority, then by audit order within the same severity.
 |---:|---|---|---|---|
 | 1 | BUG-01 | **High** | ~~Translucent hot sources are rejected before material classification~~ **COMPLETED** | `shaders/program/c1_blend_layers.fsh:280-317` |
 | 2 | BUG-02 | **Medium** | ~~Animated RTGI emission erases non-emitter emission~~ **COMPLETED** | `shaders/include/lighting/rt/path_trace.glsl:185-191` |
-| 3 | BUG-03 | **Medium** | Unrelated LOD background layers reject valid native sources | `shaders/program/c1_blend_layers.fsh:291-304` |
+| 3 | BUG-03 | **Medium** | ~~Unrelated LOD background layers reject valid native sources~~ **COMPLETED** | `shaders/program/c1_blend_layers.fsh:291-304` |
 | 4 | BUG-04 | **Medium** | Split-camera conversion is inconsistent across the water path | `shaders/program/gbuffers_all_translucent.fsh:351` |
 | 5 | BUG-05 | **Medium** | World-cache radiance reuse is not invalidated by emitter animation | `shaders/include/lighting/rt/rtgi_world_cache.glsl:80-115` |
 | 6 | BUG-06 | **Low** | Old-format specular maps disable porous-ground behavior | `shaders/include/surface/material.glsl:168-174` |
@@ -255,7 +255,7 @@ Low to medium. The guard is small, but test both emitter and non-emitter paths; 
 
 **Priority:** P3  
 **Severity:** Medium  
-**Status:** Open; confirmed with independent depth-input traces  
+**Status:** Completed  
 **Affected commit:** `a208bb9` — `Fix fire source depth layer reads`
 
 ### Location
@@ -351,6 +351,16 @@ Remove the unconditional LOD equality return at current lines 293-295. Do not we
 ### Fix risk
 
 Low. The change is localized, but test both Distant Horizons and Voxy because their depth-texture macros differ.
+
+### Resolution
+
+**Fixed.** Two files modified:
+
+1. **`shaders/program/c1_blend_layers.fsh`** — In `read_fire_source()`'s opaque branch (`#ifdef LOD_MOD_ACTIVE` block), removed the unconditional LOD front/back depth-equality return that ran before classification (at lines 308-310 after the BUG-01 fix) and moved it inside the `if (source_is_lod)` branch, after the `is_lod_terrain()` classification and the native/LOD mismatch check. LOD depth equality is now enforced only when the LOD layer is the selected source; a native opaque source in front of a translucent LOD layer (e.g. distant water) is accepted using native depth. The native front/back check, the classification mismatch guard, and the BUG-01 translucent `colortex2.a` payload path are unchanged.
+
+2. **`tests/test_surface_state_regressions.py`** — Added `check_lod_source_gate()` (group `source-reads`): asserts exactly one LOD depth-equality guard exists in `read_fire_source()`, that `is_lod_terrain()` classification precedes it, and that it sits inside the brace-matched `if (source_is_lod)` block. Verified to fail against the pre-fix baseline (negative control via `git show HEAD`: "LOD equality guard still runs before classification" / "not inside the source_is_lod branch") and pass with the fix. Regression tests: 8/8 passed.
+
+**Safety:** No changes to `colortex0`–`colortex15` assignments, SSBO bindings, or image layouts. No new uniforms or includes required. Behavior change is intentional: native sources in front of translucent LOD layers now produce fire effects. The edge case "native sky + differing translucent LOD depths" still rejects, now via the LOD-source layer-mismatch path (same outcome). In-game Iris smoke test still recommended (Distant Horizons and Voxy; native torch/campfire in front of distant water).
 
 ---
 
