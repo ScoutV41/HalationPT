@@ -5,7 +5,7 @@
 - **Repository:** HalationPT / photonPT
 - **Audited baseline:** `2a5418f` (`main` at the time of the audit)
 - **Scope:** Recent shader fixes and their dependent camera, emitter, material, and cache paths; the merge documentation changes; and the untracked `RELEASE_NOTES_V1.2.md`.
-- **Source changes:** BUG-01 has been fixed (see Resolution section below). BUG-02 through BUG-06 remain open. This document serves as a debugging log and remediation guide.
+- **Source changes:** BUG-01 and BUG-02 have been fixed (see Resolution sections below). BUG-03 through BUG-06 remain open. This document serves as a debugging log and remediation guide.
 - **Line numbers:** All locations refer to baseline `2a5418f`. Re-check line numbers after subsequent edits.
 - **Runtime status:** Static code tracing and repository validation were performed. No live Iris/GPU runtime was available, so visual reproduction and final confirmation still require an in-game smoke test.
 
@@ -16,7 +16,7 @@ Entries are ordered by priority, then by audit order within the same severity.
 | Rank | ID | Severity | Finding | Primary location |
 |---:|---|---|---|---|
 | 1 | BUG-01 | **High** | ~~Translucent hot sources are rejected before material classification~~ **COMPLETED** | `shaders/program/c1_blend_layers.fsh:280-317` |
-| 2 | BUG-02 | **Medium** | Animated RTGI emission erases non-emitter emission | `shaders/include/lighting/rt/path_trace.glsl:185-191` |
+| 2 | BUG-02 | **Medium** | ~~Animated RTGI emission erases non-emitter emission~~ **COMPLETED** | `shaders/include/lighting/rt/path_trace.glsl:185-191` |
 | 3 | BUG-03 | **Medium** | Unrelated LOD background layers reject valid native sources | `shaders/program/c1_blend_layers.fsh:291-304` |
 | 4 | BUG-04 | **Medium** | Split-camera conversion is inconsistent across the water path | `shaders/program/gbuffers_all_translucent.fsh:351` |
 | 5 | BUG-05 | **Medium** | World-cache radiance reuse is not invalidated by emitter animation | `shaders/include/lighting/rt/rtgi_world_cache.glsl:80-115` |
@@ -142,7 +142,7 @@ High. This requires a payload/data-flow decision, not a one-line condition chang
 
 **Priority:** P2  
 **Severity:** Medium  
-**Status:** Open; confirmed by static call/data-flow tracing  
+**Status:** Completed  
 **Affected commit:** `d29cf9c` — `Fix RTGI animated emitter reuse`
 
 ### Location
@@ -238,6 +238,16 @@ An equally valid, narrower policy is to call the animated constructor only when 
 ### Fix risk
 
 Low to medium. The guard is small, but test both emitter and non-emitter paths; an overly broad fire-only guard could exclude future animated emitter types.
+
+### Resolution
+
+**Fixed.** Two files modified:
+
+1. **`shaders/include/lighting/rt/path_trace.glsl`** — Wrapped the unconditional `material.emission = get_voxel_emission_animated(...)` assignment in `if (voxel_emitter_id(sample_data.block_id)) { ... }` (guard now at lines 185-193). Non-emitter IDs (including warped/crimson stems and hyphae, IDs 19-26) keep the emission assigned by `get_voxel_material()`; actual voxel emitters still receive animated emission unchanged. Raw ID 47 still passes the guard but returns zero via the existing `get_voxel_emission_impl()` special case, and crying obsidian ID 124 (emitter range 114-125) keeps its animated path — both behaviors unchanged.
+
+2. **`tests/test_surface_state_regressions.py`** — Added `check_rtgi_emission_guard()` (group `rtgi`): asserts the `voxel_emitter_id` guard wraps the single animated-emission assignment in `path_trace.glsl` and that the `get_voxel_material()` call is preserved. Verified to fail against the pre-fix baseline (negative control via `git show HEAD`) and pass with the fix.
+
+**Safety:** No changes to `colortex0`–`colortex15` assignments, SSBO bindings, or image layouts. No new uniforms or includes required — `voxel_emitter_id` reaches `path_trace.glsl` through the existing chain `voxel_dda.glsl` → `voxel_storage.glsl` → `voxel_palette.glsl` → `emitter_shape.glsl` → `emitter_ids.glsl`. The other three `get_voxel_emission_animated()` callers (`rtgi_emitters.glsl:556`, `rtgi_restir.glsl:176,313`) were audited and are unaffected: they sample pre-filtered emitter lists and never overwrite `get_voxel_material()` output. Regression tests: 7/7 passed. In-game Iris smoke test still recommended (warped/crimson stem RTGI emission with `HARDCODED_EMISSION` + RTGI enabled; fire/lava/torch animation unchanged).
 
 ---
 

@@ -182,13 +182,15 @@ PathTraceSample evaluate_path_trace(
         VoxelMaterial material = get_voxel_material(
             sample_data.block_id, sample_data.color, sample_data.emitter_box
         );
-        material.emission = get_voxel_emission_animated(
-            sample_data.block_id,
-            sample_data.emitter_box,
-            voxel_to_world_cell(hit.cell),
-            voxel_to_scene_space(endpoint) + camera_world_position(cameraPosition),
-            frameTimeCounter
-        );
+        if (voxel_emitter_id(sample_data.block_id)) {
+            material.emission = get_voxel_emission_animated(
+                sample_data.block_id,
+                sample_data.emitter_box,
+                voxel_to_world_cell(hit.cell),
+                voxel_to_scene_space(endpoint) + camera_world_position(cameraPosition),
+                frameTimeCounter
+            );
+        }
         vec3 emission = material.emission;
         if (max_of(emission) > 0.0 && (hit.payload >> 31u) != 0u) {
             int hit_axis = abs(hit.normal.x) > 0.5 ? 0 : (abs(hit.normal.y) > 0.5 ? 1 : 2);

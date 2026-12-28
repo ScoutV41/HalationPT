@@ -166,6 +166,25 @@ def check_rtgi_paths() -> tuple[bool, str]:
     return not missing, "all RTGI paths and fresh-rebuild guards covered" if not missing else f"missing: {missing}"
 
 
+def check_rtgi_emission_guard() -> tuple[bool, str]:
+    # BUG-02: the animated emission constructor returns zero for non-emitter
+    # IDs, so the path-trace overwrite must be guarded to preserve the
+    # hardcoded emission that get_voxel_material() assigns to IDs 19-26.
+    text = compact(read("shaders/include/lighting/rt/path_trace.glsl"))
+    guarded = (
+        "if (voxel_emitter_id(sample_data.block_id)) { "
+        "material.emission = get_voxel_emission_animated("
+    )
+    missing = []
+    if guarded not in text:
+        missing.append("voxel_emitter_id guard around animated emission overwrite")
+    if text.count("material.emission = get_voxel_emission_animated(") != 1:
+        missing.append("expected exactly one animated emission assignment")
+    if "VoxelMaterial material = get_voxel_material(" not in text:
+        missing.append("get_voxel_material call (non-emitter emission source)")
+    return not missing, "animated emission guarded to voxel emitters" if not missing else f"missing: {missing}"
+
+
 def check_source_reads() -> tuple[bool, str]:
     text = read("shaders/program/c1_blend_layers.fsh")
     body = function_body(text, "vec4 read_fire_source")
@@ -205,6 +224,7 @@ CHECKS = (
     Check("lod", "runtime native/LOD gating", check_lod),
     Check("shared-fire", "shared world-space fire multiplier", check_shared_fire),
     Check("rtgi", "RTGI emission and animated reuse", check_rtgi_paths),
+    Check("rtgi", "animated emission preserves non-emitters", check_rtgi_emission_guard),
     Check("source-reads", "matched fire-source depth reads", check_source_reads),
 )
 
