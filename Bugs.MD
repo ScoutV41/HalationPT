@@ -5,7 +5,7 @@
 - **Repository:** HalationPT / photonPT
 - **Audited baseline:** `2a5418f` (`main` at the time of the audit)
 - **Scope:** Recent shader fixes and their dependent camera, emitter, material, and cache paths; the merge documentation changes; and the untracked `RELEASE_NOTES_V1.2.md`.
-- **Source changes:** BUG-01 through BUG-04 have been fixed (see Resolution sections below). BUG-05 and BUG-06 remain open. This document serves as a debugging log and remediation guide.
+- **Source changes:** BUG-01 through BUG-04 and BUG-06 have been fixed (see Resolution sections below). BUG-05 remains open. This document serves as a debugging log and remediation guide.
 - **Line numbers:** All locations refer to baseline `2a5418f`. Re-check line numbers after subsequent edits.
 - **Runtime status:** Static code tracing and repository validation were performed. No live Iris/GPU runtime was available, so visual reproduction and final confirmation still require an in-game smoke test.
 
@@ -20,7 +20,7 @@ Entries are ordered by priority, then by audit order within the same severity.
 | 3 | BUG-03 | **Medium** | ~~Unrelated LOD background layers reject valid native sources~~ **COMPLETED** | `shaders/program/c1_blend_layers.fsh:291-304` |
 | 4 | BUG-04 | **Medium** | ~~Split-camera conversion is inconsistent across the water path~~ **COMPLETED** | `shaders/program/gbuffers_all_translucent.fsh:351` |
 | 5 | BUG-05 | **Medium** | World-cache radiance reuse is not invalidated by emitter animation | `shaders/include/lighting/rt/rtgi_world_cache.glsl:80-115` |
-| 6 | BUG-06 | **Low** | Old-format specular maps disable porous-ground behavior | `shaders/include/surface/material.glsl:168-174` |
+| 6 | BUG-06 | **Low** | ~~Old-format specular maps disable porous-ground behavior~~ **COMPLETED** | `shaders/include/surface/material.glsl:168-174` |
 
 ---
 
@@ -564,7 +564,8 @@ Medium to high. Incorrect invalidation can cause flicker, light popping, or a si
 
 **Priority:** P6  
 **Severity:** Low  
-**Status:** Open; confirmed for the supported `TEXTURE_FORMAT_OLD` configuration  
+**Status:** Completed
+
 **Affected commit:** `f718e7d` — `Add default porous ground classification`
 
 ### Location
@@ -645,6 +646,16 @@ If porosity is intended to be independent of the hardcoded-specular toggle as we
 ### Fix risk
 
 Low. The change is preprocessor-local, but resource-pack precedence and the independent material/weather toggles must be tested together.
+
+### Resolution
+
+**Fixed.** Two files modified:
+
+1. **`shaders/include/surface/material.glsl`** — Widened the `get_hardcoded_porosity()` preprocessor guard (now at line 172) from `#if defined HARDCODED_SPECULAR && !defined SPECULAR_MAPPING` to `#if defined HARDCODED_SPECULAR && (!defined SPECULAR_MAPPING || TEXTURE_FORMAT == TEXTURE_FORMAT_OLD)`. The `0.65` default porosity for `MATERIAL_POROUS_GROUND` now survives when `SPECULAR_MAPPING` selects the OLD format, whose decoder has no porosity channel; LAB resource-pack precedence is unchanged because the LAB decoder still overrides porosity from the map.
+
+2. **`tests/test_surface_state_regressions.py`** — Updated `check_porosity()` (group `porosity`): asserts the new OLD-format guard string and that the OLD `decode_specular_map()` branch contains no porosity write. Verified to fail against the pre-fix baseline (negative control via `git show HEAD`: the new guard string is absent) and pass with the fix. Regression tests: 8/8 passed.
+
+**Safety:** No changes to `colortex0`–`colortex15` assignments, SSBO bindings, or image layouts. No new uniforms or includes required — `TEXTURE_FORMAT`/`TEXTURE_FORMAT_OLD` originate in `settings.glsl`, reached via `global.glsl` before `material.glsl` in every consumer, the same pre-existing dependency as the `#if TEXTURE_FORMAT == TEXTURE_FORMAT_LAB` decoder selection. Behavior change is intentional and limited to the `HARDCODED_SPECULAR` + `SPECULAR_MAPPING` + `TEXTURE_FORMAT_OLD` configuration; all other configurations are bit-identical (verified by compiling the extracted function under all four macro configurations with glslangValidator, with compile-time branch assertions). The separate policy question of porosity when `HARDCODED_SPECULAR` is disabled remains open by design. In-game Iris smoke test still recommended (OLD-format resource pack with specular mapping; mud formation and rain puddles on dirt/grass).
 
 ---
 

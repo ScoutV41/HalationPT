@@ -166,7 +166,10 @@ vec3 froglight_emission(vec3 albedo, float hsl_z) {
 }
 
 float get_hardcoded_porosity(uint material_mask) {
-#if defined HARDCODED_SPECULAR && !defined SPECULAR_MAPPING
+// BUG-06: the OLD specular format has no porosity channel, so the default
+// must survive when SPECULAR_MAPPING selects it; LAB maps override porosity
+// from the resource pack themselves.
+#if defined HARDCODED_SPECULAR && (!defined SPECULAR_MAPPING || TEXTURE_FORMAT == TEXTURE_FORMAT_OLD)
     if (material_mask == MATERIAL_POROUS_GROUND) {
         return 0.65;
     }

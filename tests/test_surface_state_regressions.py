@@ -93,8 +93,17 @@ def check_porosity() -> tuple[bool, str]:
         missing.append("porosity assignment in material_from")
     if "if (material_mask == MATERIAL_POROUS_GROUND)" not in material:
         missing.append("default porous-ground material branch")
-    if "#if defined HARDCODED_SPECULAR && !defined SPECULAR_MAPPING" not in material:
-        missing.append("resource-pack specular precedence")
+    if "#if defined HARDCODED_SPECULAR && (!defined SPECULAR_MAPPING || TEXTURE_FORMAT == TEXTURE_FORMAT_OLD)" not in material:
+        missing.append("OLD-format porosity default guard")
+    # BUG-06: the OLD decoder has no porosity channel, so the hardcoded
+    # default must survive when SPECULAR_MAPPING selects TEXTURE_FORMAT_OLD.
+    old_decoder = re.search(
+        r"#elif TEXTURE_FORMAT == TEXTURE_FORMAT_OLD(.*?)#endif", material, re.S
+    )
+    if not old_decoder:
+        missing.append("OLD specular decoder branch")
+    elif "porosity" in old_decoder.group(1):
+        missing.append("OLD decoder must not decode porosity")
     return not missing, "dedicated porous-ground mapping present" if not missing else f"missing: {missing}"
 
 
