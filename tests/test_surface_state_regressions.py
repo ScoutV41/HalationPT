@@ -256,6 +256,129 @@ def check_lod_source_gate() -> tuple[bool, str]:
     return not missing, "LOD equality guard scoped to LOD sources" if not missing else f"missing: {missing}"
 
 
+def check_water_normal_rays() -> tuple[bool, str]:
+    # BUG-04: view filtering must use the same explicit scene ray as the
+    # caller's direction/distance, not a world position minus a global camera.
+    missing = []
+    water = compact(read("shaders/include/surface/water_normal.glsl"))
+    if "cameraPosition" in water or "world_pos" in water:
+        missing.append("shared water normals still use global camera/world position")
+    if water.count("vec3 to_surface,") != 3:
+        missing.append("expected three explicit to_surface overload parameters")
+    for required in (
+        "float view_dist = length(to_surface);",
+        "float flat_ndotv = abs(dot(flat_normal, to_surface * inv_dist));",
+    ):
+        if required not in water:
+            missing.append(f"water_normal missing: {required}")
+
+    # Raw brace matching is not valid across this entry point's exclusive
+    # preprocessor branches, so use targeted full-file assertions instead.
+    native = compact(read("shaders/program/gbuffers_all_translucent.fsh"))
+    for required in (
+        "vec3 to_surface = position_scene - gbufferModelViewInverse[3].xyz;",
+        "length_normalize( to_surface, direction_world, view_dist );",
+        "get_water_normal_and_roughness( to_surface,",
+    ):
+        if required not in native:
+            missing.append(f"native water missing: {required}")
+
+    distant = compact(read("shaders/include/misc/distant_water.glsl"))
+    for required in (
+        "vec3 position_scene, vec3 position_world, vec3 direction_world,",
+        "vec3 to_surface = water_surface_scene - gbufferModelViewInverse[3].xyz;",
+        "float water_view_distance = length(to_surface);",
+        "vec3 water_surface_pos = water_surface_scene + camera_world_position(cameraPosition);",
+        "get_water_normal_and_roughness( to_surface,",
+    ):
+        if required not in distant:
+            missing.append(f"distant water missing: {required}")
+    if "position_world - cameraPosition" in distant:
+        missing.append("distant water still subtracts raw cameraPosition")
+
+    blend = compact(read("shaders/program/c1_blend_layers.fsh"))
+    for required in (
+        "vec3 lod_position_scene = front_position_scene;",
+        "lod_position_scene = view_to_scene_space(lod_position_view);",
+        "lod_position_world = lod_position_scene + cameraPosition;",
+        "vec3 lod_to_surface = lod_position_scene - gbufferModelViewInverse[3].xyz;",
+        "length_normalize( lod_to_surface, lod_direction_world, lod_view_distance );",
+        "lod_position_scene, lod_position_world, lod_direction_world,",
+        "lod_position_scene - back_position_scene,",
+    ):
+        if required not in blend:
+            missing.append(f"LOD water missing: {required}")
+    for preserved in (
+        "vec3 front_position_world = front_position_scene + cameraPosition;",
+        "vec3 back_position_world = back_position_scene + cameraPosition;",
+    ):
+        if preserved not in blend:
+            missing.append(f"global fog position changed: {preserved}")
+
+    return not missing, "explicit scene rays cover native and distant water" if not missing else f"missing: {missing}"
+
+
+def check_water_displacement_camera() -> tuple[bool, str]:
+    # BUG-04: water vertex noise and its LOD fade must use canonical world
+    # coordinates, while plant/leaf animation retains its existing convention.
+    missing = []
+    native_text = read("shaders/program/gbuffers_all_translucent.vsh")
+    native = compact(native_text)
+    displacement_text = read("shaders/include/vertex/displacement.glsl")
+    displacement = compact(displacement_text)
+    shadow_text = read("shaders/program/shadow.vsh")
+    shadow = compact(function_body(shadow_text, "void main()"))
+    solid = compact(read("shaders/program/gbuffers_all_solid.vsh"))
+
+    for name, text in (
+        ("native vertex", native_text),
+        ("displacement", displacement_text),
+        ("shadow vertex", shadow_text),
+    ):
+        if "/include/utility/camera_split.glsl" not in text:
+            missing.append(f"{name} missing camera_split include")
+
+    for required in (
+        "vec3 world_pos = position_scene + camera_world_position(cameraPosition);",
+    ):
+        if required not in native:
+            missing.append(f"native displacement missing: {required}")
+    for required in (
+        "vec2 camera_world_xz = camera_world_position(cameraPosition).xz;",
+        "float fade = cubic_length(world_pos.xz - camera_world_xz) / far;",
+        "vec3 to_player = eyePosition - world_pos;",
+    ):
+        if required not in displacement:
+            missing.append(f"shared displacement missing: {required}")
+    if "world_pos.xz - cameraPosition.xz" in displacement:
+        missing.append("LOD fade still mixes canonical world and raw camera positions")
+
+    guarded_water_branch = (
+        "#ifdef WATER_DISPLACEMENT if (material_mask == MATERIAL_WATER) { "
+        "animation_camera_position = camera_world_position(cameraPosition); } #endif"
+    )
+    for required in (
+        "vec3 animation_camera_position = cameraPosition;",
+        guarded_water_branch,
+        "pos = pos + animation_camera_position;",
+        "pos = pos - animation_camera_position;",
+    ):
+        if required not in shadow:
+            missing.append(f"shadow displacement missing: {required}")
+    add_pos = shadow.find("pos = pos + animation_camera_position;")
+    animate_pos = shadow.find("pos = animate_vertex(")
+    sub_pos = shadow.find("pos = pos - animation_camera_position;")
+    if not (0 <= add_pos < animate_pos < sub_pos):
+        missing.append("shadow camera conversion does not bracket animate_vertex")
+    if "pos = pos + cameraPosition;" in shadow or "pos = pos - cameraPosition;" in shadow:
+        missing.append("shadow retains an unmatched raw-camera conversion")
+
+    if "vec3 world_pos = pos + cameraPosition;" not in solid:
+        missing.append("solid plant animation camera convention changed")
+
+    return not missing, "water-only canonical displacement preserves plant paths" if not missing else f"missing: {missing}"
+
+
 @dataclass(frozen=True)
 class Check:
     group: str
@@ -272,6 +395,8 @@ CHECKS = (
     Check("rtgi", "animated emission preserves non-emitters", check_rtgi_emission_guard),
     Check("source-reads", "matched fire-source depth reads", check_source_reads),
     Check("source-reads", "LOD equality guard scoped to LOD sources", check_lod_source_gate),
+    Check("water-camera", "native and distant water scene rays", check_water_normal_rays),
+    Check("water-camera", "water-only canonical vertex displacement", check_water_displacement_camera),
 )
 
 

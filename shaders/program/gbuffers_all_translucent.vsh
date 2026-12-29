@@ -119,6 +119,7 @@ uniform int currentRenderedItemId;
 #endif
 
 #include "/include/misc/material_masks.glsl"
+#include "/include/utility/camera_split.glsl"
 #include "/include/utility/space_conversion.glsl"
 #include "/include/vertex/displacement.glsl"
 #include "/include/vertex/utility.glsl"
@@ -148,7 +149,8 @@ void main() {
     position_scene = view_to_scene_space(raw_view_pos);
 #if defined PROGRAM_GBUFFERS_WATER && defined WATER_DISPLACEMENT
     bool is_top_vertex = uv.y < mc_midTexCoord.y;
-    vec3 world_pos = position_scene + cameraPosition;
+    vec3 world_pos
+        = position_scene + camera_world_position(cameraPosition);
     vec3 anim_offset = animate_vertex(
         world_pos,
         is_top_vertex,

@@ -349,10 +349,11 @@ void main() {
     float depth1 = texelFetch(depthtex1, ivec2(gl_FragCoord.xy), 0).x;
 
     vec3 world_pos = position_scene + camera_world_position(cameraPosition);
+    vec3 to_surface = position_scene - gbufferModelViewInverse[3].xyz;
     vec3 direction_world;
     float view_dist;
     length_normalize(
-        position_scene - gbufferModelViewInverse[3].xyz,
+        to_surface,
         direction_world,
         view_dist
     );
@@ -456,7 +457,7 @@ void main() {
 
             float subpixel_variance = 0.0;
             normal_tangent = get_water_normal_and_roughness(
-                world_pos,
+                to_surface,
                 flat_normal,
                 coord,
                 flow_dir,

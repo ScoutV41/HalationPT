@@ -70,6 +70,7 @@ uniform int renderStage;
 // ------------
 
 #include "/include/lighting/shadows/distortion.glsl"
+#include "/include/utility/camera_split.glsl"
 #include "/include/vertex/displacement.glsl"
 
 #include "/include/lighting/voxel/voxel_update.glsl"
@@ -96,14 +97,24 @@ void main() {
 #if !defined PROGRAM_SHADOW_ENTITIES
     // Animations
     pos = transform(shadowModelViewInverse, pos);
-    pos = pos + cameraPosition;
+
+    // Water displacement uses canonical world coordinates; other animation
+    // keeps its existing camera convention.
+    vec3 animation_camera_position = cameraPosition;
+#ifdef WATER_DISPLACEMENT
+    if (material_mask == MATERIAL_WATER) {
+        animation_camera_position = camera_world_position(cameraPosition);
+    }
+#endif
+
+    pos = pos + animation_camera_position;
     pos = animate_vertex(
         pos,
         is_top_vertex,
         clamp01(rcp(240.0) * gl_MultiTexCoord1.y),
         material_mask
     );
-    pos = pos - cameraPosition;
+    pos = pos - animation_camera_position;
 
     pos = transform(shadowModelView, pos);
 #endif

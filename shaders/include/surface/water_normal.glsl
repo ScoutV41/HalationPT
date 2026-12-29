@@ -99,7 +99,7 @@ float get_water_height_swell(
 
 // Analytical 2D Simplex wind-FBM water normal with fetch damping and Toksvig variance.
 vec3 get_water_normal_and_roughness(
-    vec3 world_pos,
+    vec3 to_surface,
     vec3 flat_normal,
     vec2 coord,
     vec2 flow_dir,
@@ -123,7 +123,7 @@ vec3 get_water_normal_and_roughness(
     height_variation = mix(0.62, 1.32, gust);
 #endif
 
-    vec3 to_surface = world_pos - cameraPosition;
+    // to_surface and view_dist must describe the same scene-space ray.
     float inv_dist = rcp(max(view_dist, 1e-3));
     float flat_ndotv = abs(dot(flat_normal, to_surface * inv_dist));
 
@@ -208,7 +208,7 @@ vec3 get_water_normal_and_roughness(
 }
 
 vec3 get_water_normal_and_roughness(
-    vec3 world_pos,
+    vec3 to_surface,
     vec3 flat_normal,
     vec2 coord,
     vec2 flow_dir,
@@ -218,7 +218,7 @@ vec3 get_water_normal_and_roughness(
     out float subpixel_variance
 ) {
     return get_water_normal_and_roughness(
-        world_pos,
+        to_surface,
         flat_normal,
         coord,
         flow_dir,
@@ -231,7 +231,7 @@ vec3 get_water_normal_and_roughness(
 }
 
 vec3 get_water_normal(
-    vec3 world_pos,
+    vec3 to_surface,
     vec3 flat_normal,
     vec2 coord,
     vec2 flow_dir,
@@ -239,9 +239,9 @@ vec3 get_water_normal(
     bool flowing_water
 ) {
     float unused_var;
-    float view_dist = length(world_pos - cameraPosition);
+    float view_dist = length(to_surface);
     return get_water_normal_and_roughness(
-        world_pos,
+        to_surface,
         flat_normal,
         coord,
         flow_dir,

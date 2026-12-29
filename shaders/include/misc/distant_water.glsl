@@ -4,10 +4,12 @@
 #include "/include/lighting/specular_lighting.glsl"
 #include "/include/misc/purkinje_shift.glsl"
 #include "/include/surface/water_normal.glsl"
+#include "/include/utility/camera_split.glsl"
 
 vec3 draw_distant_water(
     vec3 position_screen,
     vec3 position_view,
+    vec3 position_scene,
     vec3 position_world,
     vec3 direction_world,
     vec3 flat_normal,
@@ -31,32 +33,39 @@ vec3 draw_distant_water(
     // Cloud shadows
 
 #if defined WORLD_OVERWORLD && defined CLOUD_SHADOWS
-    float cloud_shadows
-        = get_cloud_shadows(colortex8, position_world - cameraPosition);
+    float cloud_shadows = get_cloud_shadows(colortex8, position_scene);
 #else
     const float cloud_shadows = 1.0;
 #endif
 
     // Get water wave normal & Toksvig roughness variance
 
-    // Account for 1/8 height difference between water and terrain
-    vec3 water_surface_pos = position_world - vec3(0.0, rcp(8.0), 0.0);
-
     vec3 normal = flat_normal;
     float subpixel_variance = 0.0;
 
 #ifdef WATER_WAVES
     if (flat_normal.y > eps) {
+        // Account for 1/8 height difference between water and terrain. Use the
+        // adjusted surface for both the view ray and its distance, while the
+        // canonical world position keeps the noise coordinate rebase-stable.
+        vec3 water_surface_scene
+            = position_scene - vec3(0.0, rcp(8.0), 0.0);
+        vec3 to_surface
+            = water_surface_scene - gbufferModelViewInverse[3].xyz;
+        float water_view_distance = length(to_surface);
+        vec3 water_surface_pos
+            = water_surface_scene + camera_world_position(cameraPosition);
+
         vec2 coord = -(water_surface_pos * tbn).xy;
         normal = tbn
             * get_water_normal_and_roughness(
-                     water_surface_pos,
+                     to_surface,
                      flat_normal,
                      coord,
                      vec2(0.0),
                      light_levels.y,
                      false,
-                     view_distance,
+                     water_view_distance,
                      layer_distance,
                      subpixel_variance
             );

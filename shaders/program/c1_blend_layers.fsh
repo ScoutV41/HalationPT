@@ -655,13 +655,15 @@ void main() {
         = vec3(uv, back_is_lod_terrain ? back_depth_lod : back_depth);
     vec3 back_position_view
         = screen_to_view_space(back_position_screen, !still_sky, back_is_lod_terrain);
-    vec3 back_position_world
-        = view_to_scene_space(back_position_view) + cameraPosition;
+    vec3 back_position_scene = view_to_scene_space(back_position_view);
+    vec3 back_position_world = back_position_scene + cameraPosition;
 
+    vec3 front_to_surface
+        = front_position_scene - gbufferModelViewInverse[3].xyz;
     vec3 direction_world;
     float view_distance;
     length_normalize(
-        front_position_scene - gbufferModelViewInverse[3].xyz,
+        front_to_surface,
         direction_world,
         view_distance
     );
@@ -803,6 +805,7 @@ void main() {
         // will store the position of that layer
         vec3 lod_position_screen = front_position_screen;
         vec3 lod_position_view = front_position_view;
+        vec3 lod_position_scene = front_position_scene;
         vec3 lod_position_world = front_position_world;
 
         // detect whether translucent LoD terrain may be behind the translucent
@@ -826,8 +829,8 @@ void main() {
                     lod_position_screen,
                     true
                 );
-                lod_position_world
-                    = view_to_scene_space(lod_position_view) + cameraPosition;
+                lod_position_scene = view_to_scene_space(lod_position_view);
+                lod_position_world = lod_position_scene + cameraPosition;
             }
 
             // Unpack gbuffer data
@@ -859,21 +862,29 @@ void main() {
 
             if (is_water) { // Water
                 vec3 water_transmittance;
+                vec3 lod_to_surface
+                    = lod_position_scene - gbufferModelViewInverse[3].xyz;
+                vec3 lod_direction_world;
+                float lod_view_distance;
+                length_normalize(
+                    lod_to_surface,
+                    lod_direction_world,
+                    lod_view_distance
+                );
+
                 vec3 water_color = draw_distant_water(
                     lod_position_screen,
                     lod_position_view,
+                    lod_position_scene,
                     lod_position_world,
-                    direction_world,
+                    lod_direction_world,
                     flat_normal,
                     tint,
                     light_levels,
+                    lod_view_distance,
                     length_knowing_direction(
-                        cameraPosition - lod_position_world,
-                        direction_world
-                    ),
-                    length_knowing_direction(
-                        lod_position_world - back_position_world,
-                        direction_world
+                        lod_position_scene - back_position_scene,
+                        lod_direction_world
                     ),
                     water_transmittance
                 );

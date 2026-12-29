@@ -5,7 +5,7 @@
 - **Repository:** HalationPT / photonPT
 - **Audited baseline:** `2a5418f` (`main` at the time of the audit)
 - **Scope:** Recent shader fixes and their dependent camera, emitter, material, and cache paths; the merge documentation changes; and the untracked `RELEASE_NOTES_V1.2.md`.
-- **Source changes:** BUG-01 through BUG-03 have been fixed (see Resolution sections below). BUG-04 through BUG-06 remain open. This document serves as a debugging log and remediation guide.
+- **Source changes:** BUG-01 through BUG-04 have been fixed (see Resolution sections below). BUG-05 and BUG-06 remain open. This document serves as a debugging log and remediation guide.
 - **Line numbers:** All locations refer to baseline `2a5418f`. Re-check line numbers after subsequent edits.
 - **Runtime status:** Static code tracing and repository validation were performed. No live Iris/GPU runtime was available, so visual reproduction and final confirmation still require an in-game smoke test.
 
@@ -18,7 +18,7 @@ Entries are ordered by priority, then by audit order within the same severity.
 | 1 | BUG-01 | **High** | ~~Translucent hot sources are rejected before material classification~~ **COMPLETED** | `shaders/program/c1_blend_layers.fsh:280-317` |
 | 2 | BUG-02 | **Medium** | ~~Animated RTGI emission erases non-emitter emission~~ **COMPLETED** | `shaders/include/lighting/rt/path_trace.glsl:185-191` |
 | 3 | BUG-03 | **Medium** | ~~Unrelated LOD background layers reject valid native sources~~ **COMPLETED** | `shaders/program/c1_blend_layers.fsh:291-304` |
-| 4 | BUG-04 | **Medium** | Split-camera conversion is inconsistent across the water path | `shaders/program/gbuffers_all_translucent.fsh:351` |
+| 4 | BUG-04 | **Medium** | ~~Split-camera conversion is inconsistent across the water path~~ **COMPLETED** | `shaders/program/gbuffers_all_translucent.fsh:351` |
 | 5 | BUG-05 | **Medium** | World-cache radiance reuse is not invalidated by emitter animation | `shaders/include/lighting/rt/rtgi_world_cache.glsl:80-115` |
 | 6 | BUG-06 | **Low** | Old-format specular maps disable porous-ground behavior | `shaders/include/surface/material.glsl:168-174` |
 
@@ -368,7 +368,8 @@ Low. The change is localized, but test both Distant Horizons and Voxy because th
 
 **Priority:** P4  
 **Severity:** Medium  
-**Status:** Open; high-confidence static finding for rebased-camera configurations  
+**Status:** Completed
+
 **Affected commits:** `ed04b2f` changed the fragment caller; `092f9a4` introduced the shared split-camera helper
 
 ### Location
@@ -452,6 +453,22 @@ Do not change only the shared helper without auditing every caller. `shaders/inc
 ### Fix risk
 
 Medium. This is a coordinate-convention change across shared code. A local replacement can fix native water while breaking distant water or another caller.
+
+### Resolution
+
+**Fixed.** The water path now makes camera-space dependencies explicit instead of reconstructing view rays from incompatible world positions and global camera uniforms.
+
+1. **`shaders/include/surface/water_normal.glsl`** — All three water-normal overloads now accept an explicit scene-relative `to_surface` vector. The convenience overload derives `view_dist` with `length(to_surface)`, and the shared calculation no longer reads `world_pos` or `cameraPosition`.
+2. **`shaders/program/gbuffers_all_translucent.fsh`** — Native water computes `position_scene - gbufferModelViewInverse[3].xyz` once and uses that same ray for `direction_world`, `view_dist`, and water-normal filtering. Canonical `world_pos` remains in use for stable noise coordinates and existing material/weather/fire consumers.
+3. **`shaders/include/misc/distant_water.glsl` and `shaders/program/c1_blend_layers.fsh`** — Distant water receives separate scene and existing world positions. The LOD caller derives a local scene ray, direction, and view distance, including when LOD water is behind a native translucent layer. The 1/8-block water-surface adjustment is applied to both the normal ray and its distance, while a separate canonical world position drives wave noise. Existing world positions used by reflections and the global front/back positions used by fog and blending were preserved.
+4. **`shaders/program/gbuffers_all_translucent.vsh`, `shaders/include/vertex/displacement.glsl`, and `shaders/program/shadow.vsh`** — Native and shadow water displacement now use canonical world coordinates, and the LOD displacement fade uses the same canonical camera space. Shadow conversion is guarded by `WATER_DISPLACEMENT` and `MATERIAL_WATER`, with matched addition/subtraction around `animate_vertex()`. Plant/leaf animation and the solid vertex path retain their previous raw-camera convention.
+5. **`tests/test_surface_state_regressions.py`** — Added two `water-camera` checks covering native/distant scene-ray flow, all shared overloads, LOD branch data flow, matched shadow conversion, and plant-path preservation. Both checks fail against the pre-fix baseline and pass with the fix.
+
+**Safety:** No changes to `colortex0`–`colortex15` assignments, SSBO bindings, custom image layouts, exposed shader options, or language entries. Only the existing camera-split helper and uniforms are included in the affected stages.
+
+**Validation:** `scripts/validate_shaders.py` validated 655 shader files and the static world-branch check passed. `tests/test_surface_state_regressions.py` passed 10/10 checks; both new negative controls failed on the pre-fix baseline as expected. Targeted `glslangValidator` checks passed 10/10 modified entry-point/feature variants (native water with parallax/LOD, DH/Voxy compositing, shadow water/LOD/fallback, and solid plants) after the temporary harness supplied Iris runtime declarations and normalized existing preprocessor line continuations; repository sources were not altered for those workarounds. `git diff --check` was clean. No live Iris/GPU runtime was available, so in-game smoke testing remains required for positive/negative rebase boundaries, native and distant water, Distant Horizons/Voxy, TAA/TAAU, and shadow/plant preservation.
+
+Related raw-camera consumers in rain puddles and specular reflections were audited but intentionally left for separate, focused fixes.
 
 ---
 

@@ -16,6 +16,7 @@
 #endif
 
 #include "/include/misc/material_masks.glsl"
+#include "/include/utility/camera_split.glsl"
 
 #if defined WAVING_PLANTS || defined WAVING_LEAVES
 #include "/include/weather/core.glsl"
@@ -48,8 +49,10 @@ float get_water_displacement(vec3 world_pos, float skylight) {
 
 #ifdef LOD_MOD_ACTIVE
     // Attenuate displacement towards the edge of the render distance, to
-    // prevent seam between vanilla and LoD terrain
-    float fade = cubic_length(world_pos.xz - cameraPosition.xz) / far;
+    // prevent seam between vanilla and LoD terrain. Water callers supply
+    // canonical world positions, so the fade must use the same camera space.
+    vec2 camera_world_xz = camera_world_position(cameraPosition).xz;
+    float fade = cubic_length(world_pos.xz - camera_world_xz) / far;
 
     wave *= exp2(-8.0 * cube(fade));
 #endif
