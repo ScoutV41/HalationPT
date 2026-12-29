@@ -5,7 +5,7 @@
 - **Repository:** HalationPT / photonPT
 - **Audited baseline:** `2a5418f` (`main` at the time of the audit)
 - **Scope:** Recent shader fixes and their dependent camera, emitter, material, and cache paths; the merge documentation changes; and the untracked `RELEASE_NOTES_V1.2.md`.
-- **Source changes:** BUG-01 through BUG-04 and BUG-06 have been fixed (see Resolution sections below). BUG-05 remains open. This document serves as a debugging log and remediation guide.
+- **Source changes:** BUG-01 through BUG-06 are resolved (see Resolution sections below). No tracked bugs remain open. This document serves as a debugging log and remediation guide.
 - **Line numbers:** All locations refer to baseline `2a5418f`. Re-check line numbers after subsequent edits.
 - **Runtime status:** Static code tracing and repository validation were performed. No live Iris/GPU runtime was available, so visual reproduction and final confirmation still require an in-game smoke test.
 
@@ -19,7 +19,7 @@ Entries are ordered by priority, then by audit order within the same severity.
 | 2 | BUG-02 | **Medium** | ~~Animated RTGI emission erases non-emitter emission~~ **COMPLETED** | `shaders/include/lighting/rt/path_trace.glsl:185-191` |
 | 3 | BUG-03 | **Medium** | ~~Unrelated LOD background layers reject valid native sources~~ **COMPLETED** | `shaders/program/c1_blend_layers.fsh:291-304` |
 | 4 | BUG-04 | **Medium** | ~~Split-camera conversion is inconsistent across the water path~~ **COMPLETED** | `shaders/program/gbuffers_all_translucent.fsh:351` |
-| 5 | BUG-05 | **Medium** | World-cache radiance reuse is not invalidated by emitter animation | `shaders/include/lighting/rt/rtgi_world_cache.glsl:80-115` |
+| 5 | BUG-05 | **Medium** | ~~World-cache radiance reuse is not invalidated by emitter animation~~ **RESOLVED** | `shaders/include/lighting/rt/rtgi_world_cache.glsl:80-115` |
 | 6 | BUG-06 | **Low** | ~~Old-format specular maps disable porous-ground behavior~~ **COMPLETED** | `shaders/include/surface/material.glsl:168-174` |
 
 ---
@@ -476,7 +476,8 @@ Related raw-camera consumers in rain puddles and specular reflections were audit
 
 **Priority:** P5  
 **Severity:** Medium  
-**Status:** Open; high-confidence static stale-state finding, visual latency requires runtime confirmation  
+**Status:** Resolved
+
 **Affected commits:** Animated emission was unified in `092f9a4`; `d29cf9c` added fresh ReSTIR rebuilding but did not cover this cache path
 
 ### Location
@@ -557,6 +558,16 @@ The project rules prohibit changing existing SSBO bindings or custom image layou
 ### Fix risk
 
 Medium to high. Incorrect invalidation can cause flicker, light popping, or a significant cache-performance regression. Runtime visual testing is especially important here.
+
+### Resolution
+
+**Resolved.** Fix commit `1184d8d` was merged into `main` through `ad609fe`.
+
+- `shaders/include/lighting/rt/rtgi_world_cache.glsl` now uses `world_cache_max_age = 3.0` when `FIRE_LAVA_SIMULATION` is active, instead of `16.0`. This adopts the explicit temporal-policy option with bounded latency for animated emitters; static scenes retain the original `16.0` window.
+- No SSBO bindings, custom image layouts, or `WorldCacheSlot` fields were changed.
+- Post-merge validation passed: 655 shader files, the static world-branch check, and 10/10 regression checks.
+
+**Remaining verification:** No live Iris/GPU runtime was available. In-game confirmation of animated fire/lava latency, static-scene cache behavior, and performance is still recommended. The resolved status records the merged policy and static validation, not a visual runtime certification.
 
 ---
 
