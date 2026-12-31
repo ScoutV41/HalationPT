@@ -2,7 +2,7 @@
 
 <p align="center">A cinematic voxel path-traced shader for Minecraft Java (Fabric + Iris) by <strong>ScoutV41</strong></p>
 
-![Screenshot](docs/images/image.png)
+![Screenshot](docs/images/0a3f1dfc-c320-4581-964a-05db008e8642.png)
 
 > Halation PT is built on [Photon PT](https://github.com/Ultra119/photon) by Ultra119 — a real-time voxel path-traced fork of [Photon Shaders](https://github.com/sixthsurge/photon) by Benjamin Stott ("SixthSurge").
 > It keeps that entire foundation — path-traced global illumination, ray-traced contact occlusion, and Photon's sky, clouds, water, shadows and post-processing — and layers a complete cinematic and immersion suite on top.
