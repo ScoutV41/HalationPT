@@ -17,6 +17,14 @@ out vec2 uv;
 
 uniform vec2 taa_offset;
 
+uniform mat4 gbufferModelView;
+uniform mat4 gbufferModelViewInverse;
+uniform mat4 gbufferProjection;
+uniform mat4 gbufferProjectionInverse;
+
+uniform float near;
+uniform float far;
+
 #include "/include/utility/space_conversion.glsl"
 
 void main() {
