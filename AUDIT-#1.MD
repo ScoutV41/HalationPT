@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Repository** | HalationPT / photonPT (`C:\Users\aiden\Downloads\photonPT`) |
+| **Repository** | HalationPT / photonPT|
 | **Audited commit** | `9065832` (`main`, working tree clean) |
 | **Audit date** | 2026-12-31 |
 | **Scope** | All 655 shader files (~37.8k lines): `shaders/program/` (shared implementations), `shaders/include/` (libraries), `shaders/world0` / `world1` / `world-1` (per-dimension entry wrappers), `shaders.properties`, `settings.glsl`, `lang/en_us.lang`, `block/entity/item.properties` |
