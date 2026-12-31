@@ -29,6 +29,7 @@ flat in float cloud_base_y;
 
 uniform sampler2D gtexture;
 
+uniform int moonPhase;
 uniform float rainStrength;
 
 
