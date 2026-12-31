@@ -388,6 +388,40 @@ def check_water_displacement_camera() -> tuple[bool, str]:
     return not missing, "water-only canonical displacement preserves plant paths" if not missing else f"missing: {missing}"
 
 
+def check_deferred4_sky_fallback() -> tuple[bool, str]:
+    # C-1: deferred4's diffuse-lighting include reads sky_fallback_color.
+    # Both stages must declare the varying, and the vertex stage must provide
+    # the sky integral for Overworld/End plus the Nether ambient fallback.
+    vertex_text = read("shaders/program/d4_deferred_shading.vsh")
+    vertex = compact(vertex_text)
+    fragment = compact(read("shaders/program/d4_deferred_shading.fsh"))
+    main = compact(function_body(vertex_text, "void main()"))
+    missing = []
+    for label, text, declaration in (
+        ("vertex", vertex, "flat out vec3 sky_fallback_color;"),
+        ("fragment", fragment, "flat in vec3 sky_fallback_color;"),
+    ):
+        count = text.count(declaration)
+        if count != 1:
+            missing.append(f"{label} declaration count={count}")
+    expected_write = (
+        "#if defined WORLD_OVERWORLD || defined WORLD_END "
+        "sky_fallback_color = integrate_sky_map_hemisphere(); "
+        "#else sky_fallback_color = ambient_color; #endif"
+    )
+    if expected_write not in main:
+        missing.append("dimension-specific sky/ambient vertex write")
+    write_count = main.count("sky_fallback_color =")
+    if write_count != 2:
+        missing.append(f"vertex write count={write_count}")
+    return (
+        not missing,
+        "sky fallback varying and dimension fallbacks present"
+        if not missing
+        else f"missing: {missing}",
+    )
+
+
 @dataclass(frozen=True)
 class Check:
     group: str
@@ -399,6 +433,7 @@ CHECKS = (
     Check("liquid", "translucent liquid integration", check_liquid),
     Check("porosity", "default porous-ground data", check_porosity),
     Check("lod", "runtime native/LOD gating", check_lod),
+    Check("deferred4", "sky fallback varying interface", check_deferred4_sky_fallback),
     Check("shared-fire", "shared world-space fire multiplier", check_shared_fire),
     Check("rtgi", "RTGI emission and animated reuse", check_rtgi_paths),
     Check("rtgi", "animated emission preserves non-emitters", check_rtgi_emission_guard),
