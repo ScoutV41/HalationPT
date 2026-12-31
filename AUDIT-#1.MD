@@ -13,6 +13,7 @@
 
 ## 1. How to use this document
 
+- **Fix status update:** C-1, C-2, and C-3 are **Fixed** on current `main`. The findings below preserve the original audit of commit `9065832`; all other findings remain unchanged.
 - Findings are ordered **Critical → High → Medium → Low → Verified clean / not issues** (§4–§8). Each entry has: **location**, **summary**, **root cause**, **failure scenario**, **evidence**, **recommended fix**, and **how to verify**.
 - **Fix order matters.** §3 explains the regression history: the three Critical findings all come from one commit (`e1ebcd9`). Fix those first — they are pack-loading blockers.
 - Follow the repo workflow (AGENTS.md): **one feature/fix per clean commit**, plan before editing, re-read every modified `.glsl/.fsh/.vsh/.csh` after each edit, run the validators after each fix, and **ask before pushing** to `https://github.com/ScoutV41/HalationPT`.
@@ -40,7 +41,7 @@ Commit `e1ebcd9` "Remove dead code found in full-pack review" removed declaratio
 |---|---|---|
 | `flat in/out vec3 sky_fallback_color` + vertex write (`integrate_sky_map_hemisphere()`) in `d4_deferred_shading.vsh/.fsh` | `include/lighting/diffuse_lighting.glsl:109,126,393` (reads added 2026-11-23 in `5aa8c73`/`5804056`, i.e. **before** the removal) | **C-1** |
 | `uniform int moonPhase;` in `program/gbuffers_weather.fsh` | `include/sky/atmosphere.glsl:104` via `weather_color.glsl:4` | **C-2** |
-| `uniform float near; uniform float far;` in `program/gbuffers_armor_glint.vsh` | `include/utility/space_conversion.glsl:12,19,25` (include kept at `gbuffers_armor_glint.vsh:17`) | **C-3** |
+| `uniform float near; uniform float far;` + four `gbuffer*` mat4 uniforms in `program/gbuffers_armor_glint.vsh` | `include/utility/space_conversion.glsl:12,19,25` (include kept at `gbuffers_armor_glint.vsh:17`) | **C-3** |
 
 **Lesson for future cleanups:** a declaration is only dead if no file in the program's **transitive include closure** references it. Grep the whole `shaders/` tree for the identifier before removing, and re-run the compile harness (§9.3) afterwards.
 
@@ -63,7 +64,7 @@ Repo validation at HEAD: `validate_shaders.py` **PASS** (655 files + world-branc
 
 ## 4. CRITICAL — guaranteed compile failures (fix first)
 
-### C-1 — `sky_fallback_color` undeclared: deferred4 fails to compile (Overworld + End) **[verified]**
+### C-1 — `sky_fallback_color` undeclared: deferred4 fails to compile (Overworld + End) **[verified — Fixed]**
 
 - **Location:** reads at `shaders/include/lighting/diffuse_lighting.glsl:109` (Overworld branch), `:126` (End branch), `:393` (foliage SSS fill, `PROGRAM_DEFERRED4 && WORLD_OVERWORLD`). Declaration removed from `shaders/program/d4_deferred_shading.vsh/.fsh` in `e1ebcd9`. Entry points affected: `shaders/world0/deferred4.fsh`, `shaders/world1/deferred4.fsh` (wrapper `#version 430`, defines `PROGRAM_DEFERRED4`; includes `/program/d4_deferred_shading.fsh` which includes `diffuse_lighting.glsl` **unconditionally at line 146**). Nether takes the `WORLD_NETHER` branch (`ambient_color`) and does not hit this error.
 - **Summary:** the fragment shader references an identifier declared nowhere in the pack (not in GLSL, not in `shaders.properties` custom uniforms) → guaranteed compile error on any compiler.
@@ -84,7 +85,7 @@ Repo validation at HEAD: `validate_shaders.py` **PASS** (655 files + world-branc
   2. Replace the three reads with `ambient_color` (changes the lighting design — the reads were added deliberately in `5804056` "Improve skylight and water ambient lighting").
 - **How to verify:** recompile `world0/deferred4.fsh` + `world1/deferred4.fsh` with the harness (§9.3) — must be clean; in-game: Overworld/End deferred shading renders, foliage backsides lit, no Iris error screen. Add a regression check asserting `sky_fallback_color` is declared in every entry whose include closure reads it (pattern: §9.5).
 
-### C-2 — `moonPhase` undeclared: gbuffers_weather fails to compile (all 3 dimensions) **[verified]**
+### C-2 — `moonPhase` undeclared: gbuffers_weather fails to compile (all 3 dimensions) **[verified — Fixed]**
 
 - **Location:** read at `shaders/include/sky/atmosphere.glsl:104` inside `atmosphere_mie_phase_moon()` (function is **not** inside any `#if` gate — gates in that file are at lines 74-81, 118-122, 130-149, 215+). Declaration `uniform int moonPhase;` was removed from `shaders/program/gbuffers_weather.fsh` in `e1ebcd9`. Include chain: `gbuffers_weather.fsh` → `include/lighting/colors/weather_color.glsl:4` → `include/sky/atmosphere.glsl` (unconditional). Entry points: `world0/world1/world-1/gbuffers_weather.fsh` (all `#version 400 compatibility`).
 - **Summary:** rain/snow particle program references `moonPhase` with no declaration in its include closure → guaranteed compile error.
@@ -100,10 +101,10 @@ Repo validation at HEAD: `validate_shaders.py` **PASS** (655 files + world-branc
 - **Recommended fix:** re-add `uniform int moonPhase;` to the uniform block of `shaders/program/gbuffers_weather.fsh` (recover exact placement via `git show e1ebcd9~1:shaders/program/gbuffers_weather.fsh`).
 - **How to verify:** recompile all three `gbuffers_weather.fsh` entries — clean; in-game: rain/snow particles render in all dimensions.
 
-### C-3 — `near`/`far` undeclared: gbuffers_armor_glint.vsh fails to compile (all 3 dimensions) **[verified]**
+### C-3 — `near`/`far` and `gbuffer*` matrices undeclared: gbuffers_armor_glint.vsh fails to compile (all 3 dimensions) **[verified — Fixed]**
 
-- **Location:** reads at `shaders/include/utility/space_conversion.glsl:12` (`linearize_depth(float depth)`), `:19` (`reverse_linear_depth(float linear_z)`), `:25` (`linearize_depth_fast(float depth)`) — all ungated, referencing `near`/`far`. Declarations removed from `shaders/program/gbuffers_armor_glint.vsh` in `e1ebcd9`; the include itself was kept (line 17). Entry points: `world0/world1/world-1/gbuffers_armor_glint.vsh` (+ the dormant `clrwl_gbuffers_glint.vsh` variants).
-- **Summary:** enchantment-glint vertex program references `near`/`far` with no declaration in its include closure (`global.glsl` declares neither) → guaranteed compile error. Note GLSL compiles all function bodies, so the error fires even though `main()` never calls these overloads.
+- **Location:** reads at `shaders/include/utility/space_conversion.glsl:12` (`linearize_depth(float depth)`), `:19` (`reverse_linear_depth(float linear_z)`), `:25` (`linearize_depth_fast(float depth)`) — all ungated, referencing `near`/`far`. The removed declarations were `near`/`far` plus `gbufferModelView`, `gbufferModelViewInverse`, `gbufferProjection`, and `gbufferProjectionInverse`, all required by the include closure; the include itself was kept (line 17). Entry points: `world0/world1/world-1/gbuffers_armor_glint.vsh` (+ the dormant `clrwl_gbuffers_glint.vsh` variants).
+- **Summary:** enchantment-glint vertex program references `near`/`far` and four `gbuffer*` matrices with no declarations in its include closure (`global.glsl` declares none of them) → guaranteed compile error. Note GLSL compiles all function bodies, so the error fires even though `main()` never calls these overloads; first-error termination initially masked the missing matrix declarations.
 - **Failure scenario:** load the pack → `gbuffers_armor_glint` fails to compile in every dimension → pack rejected; enchanted-item glint broken regardless.
 - **Evidence:**
   ```glsl
@@ -111,7 +112,7 @@ Repo validation at HEAD: `validate_shaders.py` **PASS** (655 files + world-branc
   float linearize_depth(float depth) { return linearize_depth(near, far, depth); }
   ```
   Contrast: `gbuffers_all_solid.vsh:68-69` and `gbuffers_all_translucent.vsh` still declare `uniform float near; uniform float far;` — only `gbuffers_armor_glint.vsh` lost them.
-- **Recommended fix:** re-add `uniform float near; uniform float far;` to `gbuffers_armor_glint.vsh`. (Alternative, more robust: gate the one-arg overloads in `space_conversion.glsl` behind a macro such as `#ifdef SPACE_CONVERSION_HAS_NEAR_FAR` that each includer defines after declaring the uniforms — prevents recurrence.)
+- **Recommended fix:** re-add `uniform float near; uniform float far;` plus `uniform mat4 gbufferModelView;`, `uniform mat4 gbufferModelViewInverse;`, `uniform mat4 gbufferProjection;`, and `uniform mat4 gbufferProjectionInverse;` to `gbuffers_armor_glint.vsh` before `space_conversion.glsl`. First-error compiler termination can hide the matrix errors behind `near`/`far`, so verify the whole include closure.
 - **How to verify:** recompile all three `gbuffers_armor_glint.vsh` entries — clean; in-game: enchantment glint renders on armor/items.
 
 ---
@@ -364,7 +365,7 @@ Follow `tests/test_surface_state_regressions.py`: each check asserts a **behavio
 10. With `FIRE_LAVA_SIMULATION` off + ReSTIR on: occlude/reveal a torch — indirect light recovers quickly, no multiplicative decay (M-6).
 
 ### 9.7 Suggested fix order
-1. **C-1, C-2, C-3** (pack-loading blockers; all one commit each, trivially recoverable from `e1ebcd9~1`).
+1. **C-1, C-2, C-3 — Fixed** (pack-loading blockers resolved in separate commits).
 2. **H-1** (`patch` rename — mechanical, 4 sites) and **H-5** (version bump or constant).
 3. **H-2 + M-7 together** (redesign the `colortex2.a` payload semantics once, not twice — requires sign-off per §9.1.3).
 4. **H-3, H-4** (small, isolated).
