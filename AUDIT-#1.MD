@@ -16,7 +16,7 @@
 - **Fix status update:** C-1, C-2, and C-3 are **Fixed** on current `main`. The findings below preserve the original audit of commit `9065832`; all other findings remain unchanged.
 - Findings are ordered **Critical → High → Medium → Low → Verified clean / not issues** (§4–§8). Each entry has: **location**, **summary**, **root cause**, **failure scenario**, **evidence**, **recommended fix**, and **how to verify**.
 - **Fix order matters.** §3 explains the regression history: the three Critical findings all come from one commit (`e1ebcd9`). Fix those first — they are pack-loading blockers.
-- Follow the repo workflow (AGENTS.md): **one feature/fix per clean commit**, plan before editing, re-read every modified `.glsl/.fsh/.vsh/.csh` after each edit, run the validators after each fix, and **ask before pushing** to `https://github.com/ScoutV41/HalationPT`.
+- Follow the repo workflow (AGENTS.md): **one feature/fix per clean commit**, plan before editing, re-read every modified `.glsl/.fsh/.vsh/.csh` after each edit, run the validators after each fix, and **gain approval before pushing** to `https://github.com/ScoutV41/HalationPT`.
 - §9 contains the complete fix/verify playbook: commands, the compile harness, the config matrix to compile, the in-game smoke-test checklist, and how to add regression tests.
 
 ---
